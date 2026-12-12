@@ -9,3 +9,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CMake scaffold, `blightgen --version`, smoke tests, and CI (#1).
 - Release workflow, architecture document, and contribution guide (#1).
 - Seeded PCG32 random number generator (#2).
+- Square float image type and 8-bit PNG writer (#10).

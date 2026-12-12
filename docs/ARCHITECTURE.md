@@ -8,6 +8,7 @@ These parts exist now:
 
 - The CMake build, the smoke tests, and the workflows.
 - `blightgen --version`.
+- The RNG, the image type, and the PNG writer in `src/core/`.
 
 All other parts in this document are **planned**. They do not exist yet.
 The PR that adds a part also updates this section.
@@ -17,12 +18,12 @@ The PR that adds a part also updates this section.
 | Folder | Job | Status |
 |---|---|---|
 | `src/main.cpp` | Command line | Only `--version` exists |
-| `src/core/` | Image type, RNG, PNG output | Planned |
+| `src/core/` | Image type, RNG, PNG output | Exists |
 | `src/noise/` | Noise functions | Planned |
 | `src/ops/` | Operators | Planned |
 | `src/graph/` | Recipe parser and graph evaluation | Planned |
 | `recipes/` | JSON recipes | Planned |
-| `tests/` | Tests that `ctest` runs | Smoke tests exist |
+| `tests/` | Tests that `ctest` runs | Smoke, RNG, and image tests exist |
 | `third_party/` | Vendored headers | `stb_image_write.h` exists |
 | `out/` | PNG output. Git ignores this folder | Planned |
 
