@@ -25,3 +25,7 @@ enable_testing()
 add_executable(smoke_test tests/smoke_test.cpp)
 add_test(NAME smoke_version COMMAND smoke_test $<TARGET_FILE:blightgen> version)
 add_test(NAME smoke_usage COMMAND smoke_test $<TARGET_FILE:blightgen> usage)
+
+add_executable(rng_test tests/rng_test.cpp)
+target_include_directories(rng_test PRIVATE src)
+add_test(NAME rng COMMAND rng_test)
