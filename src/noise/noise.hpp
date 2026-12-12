@@ -24,6 +24,16 @@ float simplex_noise(float x, float y, std::uint64_t seed);
 // cells: 0 at a point, 1 at a distance of 1 cell or more.
 float worley_noise(float x, float y, std::uint64_t seed, std::uint32_t period = 0);
 
+// The cell that owns a position: the cell with the nearest random point.
+struct WorleyCell {
+    float f1;     // Distance to the nearest point, in cells. At most sqrt(2), not clamped.
+    float f2;     // Distance to the second nearest point. At most sqrt(2.5), not clamped.
+    float value;  // Random value of the cell, in [0, 1).
+};
+
+// Uses the same points as worley_noise.
+WorleyCell worley_cell(float x, float y, std::uint64_t seed, std::uint32_t period = 0);
+
 // The functions below add octaves of Perlin noise. Each octave has twice the frequency and half
 // the amplitude of the octave before it. octaves is clamped to 1 .. 16. Octave n has the period
 // period * 2^n. An octave is left out if its period is above 2^32 - 1.

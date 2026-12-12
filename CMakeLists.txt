@@ -17,7 +17,8 @@ if(BLIGHT_SANITIZE)
   add_link_options(-fsanitize=address,undefined)
 endif()
 
-add_library(blight_core STATIC src/core/image.cpp src/noise/noise.cpp src/ops/ops.cpp)
+add_library(blight_core STATIC src/core/image.cpp src/noise/noise.cpp src/ops/ops.cpp
+            src/ops/patterns.cpp)
 target_include_directories(blight_core PUBLIC src)
 target_include_directories(blight_core SYSTEM PRIVATE third_party)
 
