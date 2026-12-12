@@ -58,6 +58,8 @@ static void check_noise(Noise noise, std::uint64_t expected) {
             const float here = noise(x, y, 7);
             CHECK(std::fabs(noise(x + step, y, 7) - here) < 0.01f);
             CHECK(std::fabs(noise(x, y + step, 7) - here) < 0.01f);
+            // The same sweep in y.
+            CHECK(std::fabs(noise(y, x + step, 7) - noise(y, x, 7)) < 0.01f);
         }
     }
 
@@ -84,6 +86,15 @@ static void check_period(Tiled noise) {
                 CHECK(noise(x + shift, y, 7, period) == here);
                 CHECK(noise(x, y + shift, 7, period) == here);
             }
+        }
+        // There is no seam: the last cell blends into the first cell.
+        const float before = shift - 1.0f / 1024.0f;
+        for (int i = 0; i < 64; ++i) {
+            const float other = static_cast<float>(i) * 0.13f;
+            CHECK(std::fabs(noise(before, other, 7, period) - noise(shift, other, 7, period)) <
+                  0.01f);
+            CHECK(std::fabs(noise(other, before, 7, period) - noise(other, shift, 7, period)) <
+                  0.01f);
         }
     }
     // With no wrap, the noise does not repeat. A period changes only the cells that wrap.
