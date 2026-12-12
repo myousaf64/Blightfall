@@ -10,6 +10,7 @@ These parts exist now:
 - `blightgen --version`.
 - The RNG, the image type, the PNG writer, and the JSON parser in `src/core/`.
 - Value, Perlin, simplex, Worley, fBm, ridged, and domain warp noise in `src/noise/`.
+- The blend, blur, and color ramp operators in `src/ops/`.
 
 All other parts in this document are **planned**. They do not exist yet.
 The PR that adds a part also updates this section.
@@ -21,10 +22,10 @@ The PR that adds a part also updates this section.
 | `src/main.cpp` | Command line | Only `--version` exists |
 | `src/core/` | Image type, RNG, PNG output, JSON parser | Exists |
 | `src/noise/` | Noise functions | Exists |
-| `src/ops/` | Operators | Planned |
+| `src/ops/` | Operators | Blend, blur, and color ramp exist |
 | `src/graph/` | Recipe parser and graph evaluation | Planned |
 | `recipes/` | JSON recipes | Planned |
-| `tests/` | Tests that `ctest` runs | Smoke, RNG, image, JSON, and noise tests exist |
+| `tests/` | Tests that `ctest` runs | Smoke, RNG, image, JSON, noise, and operator tests exist |
 | `third_party/` | Vendored headers | `stb_image_write.h` exists |
 | `out/` | PNG output. Git ignores this folder | Planned |
 
