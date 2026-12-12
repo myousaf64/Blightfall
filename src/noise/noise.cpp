@@ -109,22 +109,47 @@ float simplex_noise(float x, float y, std::uint64_t seed) {
     return to_unit(0.5 + sum * 49.602167);
 }
 
-float worley_noise(float x, float y, std::uint64_t seed, std::uint32_t period) {
-    const double cell_x = std::floor(static_cast<double>(x));
-    const double cell_y = std::floor(static_cast<double>(y));
-    // A point outside the 3 x 3 cells is at least 1 cell away, so it cannot change the result.
-    double nearest = 1.0;
-    for (int j = -1; j <= 1; ++j) {
-        for (int i = -1; i <= 1; ++i) {
+// Searches the cells at most reach cells away. A point outside is at least reach away.
+static WorleyCell search_cells(double x, double y, std::uint64_t seed, std::uint32_t period,
+                               int reach) {
+    const double cell_x = std::floor(x);
+    const double cell_y = std::floor(y);
+    double first = 1e9;  // Squared distances. The start value is above all results.
+    double second = 1e9;
+    std::uint64_t owner = 0;
+    for (int j = -reach; j <= reach; ++j) {
+        for (int i = -reach; i <= reach; ++i) {
             const std::uint64_t h = hash(wrap(cell_x + i, period), wrap(cell_y + j, period), seed);
             const double point_x = static_cast<double>(h >> 32) / 4294967296.0;
             const double point_y = static_cast<double>(h & 0xffffffffu) / 4294967296.0;
             const double dx = i + point_x - (x - cell_x);
             const double dy = j + point_y - (y - cell_y);
-            nearest = std::min(nearest, dx * dx + dy * dy);
+            const double squared = dx * dx + dy * dy;
+            if (squared < first) {
+                second = first;
+                first = squared;
+                owner = h;
+            } else {
+                second = std::min(second, squared);
+            }
         }
     }
-    return to_unit(std::sqrt(nearest));
+    return {static_cast<float>(std::sqrt(first)), static_cast<float>(std::sqrt(second)),
+            static_cast<float>(mix(owner) >> 40) * 0x1p-24f};
+}
+
+float worley_noise(float x, float y, std::uint64_t seed, std::uint32_t period) {
+    // The clamp at 1 makes a reach of 1 exact.
+    return std::min(search_cells(x, y, seed, period, 1).f1, 1.0f);
+}
+
+WorleyCell worley_cell(float x, float y, std::uint64_t seed, std::uint32_t period) {
+    // A reach of 2 is exact because f2 is below 2. Proof: let (u, v) be the position in its
+    // cell, with u <= 0.5 and v <= 0.5 by symmetry. The point of the own cell is at most
+    // sqrt(2) away. The squared distance to the point of the left cell is at most
+    // (1 + u)^2 + (1 - v)^2, and to the point of the upper cell (1 - u)^2 + (1 + v)^2.
+    // The smaller one is 2 + u^2 + v^2 - 2|u - v|, which is at most 2.5.
+    return search_cells(x, y, seed, period, 2);
 }
 
 // Seed number n that belongs to seed.

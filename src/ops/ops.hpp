@@ -3,6 +3,7 @@
 #include "core/image.hpp"
 
 #include <array>
+#include <cstdint>
 #include <vector>
 
 // Image operators. Each one is a pure function and runs on a single thread.
@@ -44,3 +45,30 @@ struct ColorRampParams {
 // last color, and so does NaN. Stops at an equal position make a hard step: a value at that
 // position gives the color of the last of these stops.
 Image color_ramp(const Image& input, const ColorRampParams& params);
+
+struct BricksParams {
+    int columns = 4;         // Bricks per row, 1 or more.
+    int rows = 8;            // 1 or more. Must be even if row_offset is not 0.
+    float mortar = 0.01f;    // Joint width as a fraction of the tile. Less than a brick side.
+    float row_offset = 0.5f; // Shift of each second row as a fraction of a brick, 0 to 1.
+    float bevel = 0.01f;     // Width of the edge slope as a fraction of the tile. 0 = hard edge.
+    float variation = 0.2f;  // 0 to 1. The top of a brick is at 1 - variation * random value.
+};
+
+// 1-channel height: 0 in the mortar, up to 1 on a brick. It tiles in x and in y. An odd row count
+// with an offset puts 2 equal rows together at the tile border, so it is an error.
+Image bricks(const BricksParams& params, std::uint64_t seed, int size);
+
+enum class CellsMode {
+    distance,  // Distance to the nearest point in cells, the same as worley_noise.
+    border,    // Distance to the second nearest point minus that distance. 0 at a cell border.
+    value,     // One random value for each cell.
+};
+
+struct CellsParams {
+    CellsMode mode = CellsMode::distance;
+    int count = 8;  // Cells per tile side, 1 or more.
+};
+
+// 1-channel Worley cells. It tiles in x and in y. The output is clamped to 0..1.
+Image cells(const CellsParams& params, std::uint64_t seed, int size);
