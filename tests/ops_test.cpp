@@ -289,6 +289,124 @@ static void test_cells() {
     CHECK_THROWS(cells({}, 42, 0));
 }
 
+static void test_warp() {
+    // 0.25 pixels in x and 0.5 pixels in y.
+    Image tiny(2, 1);
+    tiny.at(1, 0, 0) = 1.0f;
+    tiny.at(0, 1, 0) = 2.0f;
+    tiny.at(1, 1, 0) = 5.0f;
+    const Image moved = warp(tiny, fill(2, 1, 0.625f), fill(2, 1, 0.75f), {1.0f});
+    CHECK(moved.data() == std::vector<float>({1.5f, 2.5f, 1.5f, 2.5f}));
+
+    // Each pixel has its own whole-pixel move, so the output is an exact wrapped copy.
+    Image offset_x(8, 1);
+    Image offset_y(8, 1);
+    const auto move_x = [](int x, int y) { return (x + 2 * y) % 3 - 1; };
+    const auto move_y = [](int x, int y) { return (x * y) % 4 - 2; };
+    for (int y = 0; y < 8; ++y) {
+        for (int x = 0; x < 8; ++x) {
+            offset_x.at(x, y, 0) = 0.5f + 0.25f * static_cast<float>(move_x(x, y));
+            offset_y.at(x, y, 0) = 0.5f + 0.25f * static_cast<float>(move_y(x, y));
+        }
+    }
+    for (int channels = 1; channels <= 4; ++channels) {
+        Image input(8, channels);
+        for (int y = 0; y < 8; ++y)
+            for (int x = 0; x < 8; ++x)
+                for (int c = 0; c < channels; ++c)
+                    input.at(x, y, c) = static_cast<float>(100 * c + 8 * y + x) * 0.1f;
+        const Image out = warp(input, offset_x, offset_y, {0.5f});
+        for (int y = 0; y < 8; ++y)
+            for (int x = 0; x < 8; ++x)
+                for (int c = 0; c < channels; ++c)
+                    CHECK(out.at(x, y, c) == input.at((x + move_x(x, y) + 8) % 8,
+                                                      (y + move_y(x, y) + 8) % 8, c));
+    }
+
+    // No move keeps all bits, also the sign of zero and a pixel next to infinity.
+    Image special = noise_image(42);
+    special.at(0, 0, 0) = -0.0f;
+    special.at(2, 0, 0) = kInf;
+    const Image noise = noise_image(43);
+    const std::uint64_t same = checksum(special);
+    CHECK(checksum(warp(special, noise, noise, {0.0f})) == same);
+    for (const float offset : {0.5f, kNan, kInf, -kInf}) {
+        const Image none = fill(61, 1, offset);
+        CHECK(checksum(warp(special, none, none, {0.3f})) == same);
+    }
+    // A very large move is a whole number of turns.
+    const Image huge = fill(61, 1, 3e38f);
+    const Image low = fill(61, 1, -3e38f);
+    CHECK(checksum(warp(special, huge, low, {3e38f})) == same);
+
+    const Image one = fill(1, 4, 0.3f);
+    CHECK(warp(one, fill(1, 1, 0.9f), fill(1, 1, 0.2f), {0.7f}).data() == one.data());
+
+    CHECK(checksum(warp(noise_image(42), noise, noise_image(44), {0.4f})) == 0x47b33b22034141c0u);
+
+    const Image gray(2, 1);
+    CHECK_THROWS(warp(gray, Image(1, 1), gray, {}));
+    CHECK_THROWS(warp(gray, gray, Image(1, 1), {}));
+    CHECK_THROWS(warp(gray, Image(2, 2), gray, {}));
+    CHECK_THROWS(warp(gray, gray, Image(2, 2), {}));
+    for (const float bad : {kNan, kInf, -kInf}) CHECK_THROWS(warp(gray, gray, gray, {bad}));
+}
+
+static void test_normal() {
+    const auto is = [](const Image& image, int x, int y, float r, float g, float b) {
+        return image.at(x, y, 0) == r && image.at(x, y, 1) == g && image.at(x, y, 2) == b;
+    };
+    // A ridge with a slope of 1 on each side. A strength of 0.75 gives a 3-4-5 triangle. The
+    // values are equal at each size. The border pixel is flat only if the edges wrap.
+    for (const int size : {8, 16, 64}) {
+        Image across(size, 1);
+        Image down(size, 1);
+        for (int y = 0; y < size; ++y)
+            for (int x = 0; x < size; ++x)
+                across.at(x, y, 0) = down.at(y, x, 0) =
+                    static_cast<float>(std::min(x, size - x)) / static_cast<float>(size);
+        const Image normal_x = normal_from_height(across, {0.75f});
+        const Image normal_y = normal_from_height(down, {0.75f});
+        CHECK(normal_x.size() == size && normal_x.channels() == 3);
+        for (int i = 0; i < size; ++i) {
+            for (int j = 0; j < size; ++j) {
+                const bool flat = i % (size / 2) == 0;
+                const bool rises = i < size / 2;
+                const float blue = flat ? 1.0f : 0.9f;
+                // A rise to the right points left. A rise to the bottom points to the top.
+                CHECK(is(normal_x, i, j, flat ? 0.5f : rises ? 0.2f : 0.8f, 0.5f, blue));
+                CHECK(is(normal_y, j, i, 0.5f, flat ? 0.5f : rises ? 0.8f : 0.2f, blue));
+            }
+        }
+    }
+
+    for (const float height : {0.0f, 0.3f, -7.0f, kNan, kInf}) {
+        for (const int size : {1, 2, 5}) {
+            const Image flat = normal_from_height(fill(size, 1, height), {3.0f});
+            for (int y = 0; y < size; ++y)
+                for (int x = 0; x < size; ++x) CHECK(is(flat, x, y, 0.5f, 0.5f, 1.0f));
+        }
+    }
+
+    const Image out = normal_from_height(noise_image(42), {0.2f});
+    for (int y = 0; y < 61; ++y) {
+        for (int x = 0; x < 61; ++x) {
+            float sum = 0.0f;
+            for (int c = 0; c < 3; ++c) {
+                const float n = out.at(x, y, c) * 2.0f - 1.0f;
+                sum += n * n;
+            }
+            CHECK(std::fabs(std::sqrt(sum) - 1.0f) < 1e-6f);
+        }
+    }
+    CHECK(checksum(out) == 0x2509847ca582b584u);
+
+    CHECK_THROWS(normal_from_height(Image(1, 3), {}));
+    for (const float bad : {kNan, kInf, -kInf}) {
+        CHECK_THROWS(normal_from_height(Image(1, 1), {bad}));
+    }
+}
+
 int main() {
     test_blend();
     test_blur();
@@ -296,5 +414,7 @@ int main() {
     test_bits();
     test_bricks();
     test_cells();
+    test_warp();
+    test_normal();
     return 0;
 }
