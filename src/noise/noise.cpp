@@ -108,3 +108,75 @@ float simplex_noise(float x, float y, std::uint64_t seed) {
     // The sum for unit gradients is in [-1 / 99.2043, 1 / 99.2043]. The factor is half of that.
     return to_unit(0.5 + sum * 49.602167);
 }
+
+float worley_noise(float x, float y, std::uint64_t seed, std::uint32_t period) {
+    const double cell_x = std::floor(static_cast<double>(x));
+    const double cell_y = std::floor(static_cast<double>(y));
+    // A point outside the 3 x 3 cells is at least 1 cell away, so it cannot change the result.
+    double nearest = 1.0;
+    for (int j = -1; j <= 1; ++j) {
+        for (int i = -1; i <= 1; ++i) {
+            const std::uint64_t h = hash(wrap(cell_x + i, period), wrap(cell_y + j, period), seed);
+            const double point_x = static_cast<double>(h >> 32) / 4294967296.0;
+            const double point_y = static_cast<double>(h & 0xffffffffu) / 4294967296.0;
+            const double dx = i + point_x - (x - cell_x);
+            const double dy = j + point_y - (y - cell_y);
+            nearest = std::min(nearest, dx * dx + dy * dy);
+        }
+    }
+    return to_unit(std::sqrt(nearest));
+}
+
+// Seed number n that belongs to seed.
+static std::uint64_t derive(std::uint64_t seed, std::uint32_t n) { return hash(n, 0, seed); }
+
+// Weighted mean of shape(Perlin noise in [-1, 1]) for each octave.
+template <typename Shape>
+static float sum_octaves(double x, double y, std::uint64_t seed, std::uint32_t period, int octaves,
+                         Shape shape) {
+    double sum = 0.0;
+    double total = 0.0;
+    double scale = 1.0;
+    const int count = std::clamp(octaves, 1, 16);
+    for (int n = 0; n < count; ++n) {
+        const std::uint64_t octave_seed = derive(seed, static_cast<std::uint32_t>(n));
+        // Perlin noise is 0 at each lattice point. The shift keeps these points apart.
+        // It has only 16 bits, so the sum with a coordinate has no rounding error.
+        const std::uint64_t shift = mix(octave_seed);
+        const double shift_x = static_cast<double>(shift >> 48) / 65536.0;
+        const double shift_y = static_cast<double>(shift & 0xffffu) / 65536.0;
+        const double blend = blend_corners(x * scale + shift_x, y * scale + shift_y, octave_seed,
+                                           period, gradient);
+        sum += shape(blend * 1.4142135623730951) / scale;
+        total += 1.0 / scale;
+        if (period > 0x7fffffffu) {
+            break;  // The next period does not fit in 32 bits.
+        }
+        period *= 2;
+        scale *= 2.0;
+    }
+    return to_unit(sum / total);
+}
+
+static float fbm(double x, double y, std::uint64_t seed, std::uint32_t period, int octaves) {
+    return sum_octaves(x, y, seed, period, octaves, [](double v) { return 0.5 + 0.5 * v; });
+}
+
+float fbm_noise(float x, float y, std::uint64_t seed, std::uint32_t period, int octaves) {
+    return fbm(x, y, seed, period, octaves);
+}
+
+float ridged_noise(float x, float y, std::uint64_t seed, std::uint32_t period, int octaves) {
+    return sum_octaves(x, y, seed, period, octaves, [](double v) {
+        const double ridge = 1.0 - std::fabs(v);
+        return ridge * ridge;
+    });
+}
+
+float warp_noise(float x, float y, std::uint64_t seed, std::uint32_t period, int octaves,
+                 float strength) {
+    // The moves have the same period as the result, so the result tiles.
+    const double move_x = 2.0 * fbm(x, y, derive(seed, 0), period, octaves) - 1.0;
+    const double move_y = 2.0 * fbm(x, y, derive(seed, 1), period, octaves) - 1.0;
+    return fbm(x + move_x * strength, y + move_y * strength, derive(seed, 2), period, octaves);
+}
