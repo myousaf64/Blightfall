@@ -74,7 +74,10 @@ Image blur(const Image& input, const BlurParams& params) {
     require(std::isfinite(params.radius) && params.radius >= 0.0f,
             "blur: radius must be finite and 0 or more");
     const int size = input.size();
-    const double half = std::max(std::min<double>(params.radius, 0.5) * size, 0.5);
+    const double half = std::min<double>(params.radius, 0.5) * size;
+    if (half <= 0.5) {
+        return input;  // Prefix sums would lose the low bits of small pixels.
+    }
 
     Image out = input;
     std::vector<double> line(static_cast<std::size_t>(size));
