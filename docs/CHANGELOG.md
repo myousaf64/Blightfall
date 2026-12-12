@@ -12,3 +12,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Square float image type and 8-bit PNG writer (#10).
 - Value, Perlin, and simplex noise with seeds. Value and Perlin noise can tile (#11).
 - Worley, fBm, ridged, and domain warp noise. All 4 can tile (#12).
+- JSON parser for ASCII recipes, with the line and column in each error (#16).
