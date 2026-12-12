@@ -114,6 +114,12 @@ static void test_blur() {
         }
     }
 
+    // A box of 1 pixel keeps the low bits of a small pixel next to a large one.
+    Image mixed(2, 1);
+    mixed.at(0, 0, 0) = 1.0f;
+    mixed.at(1, 0, 0) = 1e-20f;
+    CHECK(blur(mixed, {0.0f}).data() == mixed.data());
+
     // The same stripe at 2 sizes gives the same picture.
     Image small(32, 1);
     Image large(64, 1);
