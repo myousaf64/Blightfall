@@ -1,0 +1,66 @@
+name: ci
+
+# No branch filter on pull_request: the PRs are stacked.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Branch protection uses the job names. Do not rename the jobs.
+jobs:
+  build:
+    name: build (${{ matrix.compiler }}, ${{ matrix.build_type }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+        build_type: [Debug, Release]
+    env:
+      CXX: ${{ matrix.compiler == 'gcc' && 'g++' || 'clang++' }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+      - run: cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failure --no-tests=error
+
+  sanitize:
+    name: sanitize
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DBLIGHT_SANITIZE=ON
+      - run: cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failure --no-tests=error
+
+  recipes:
+    name: recipes
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --parallel
+      - name: Render recipes
+        shell: bash
+        run: |
+          shopt -s nullglob
+          recipes=(recipes/*.json)
+          if [ ${#recipes[@]} -eq 0 ]; then
+            echo "::notice::recipes/ has no json file. Nothing to render."
+            exit 0
+          fi
+          mkdir -p out
+          for recipe in "${recipes[@]}"; do
+            echo "$recipe"
+            ./build/blightgen "$recipe" 42 512
+          done
+      - name: Upload PNG files
+        if: hashFiles('recipes/*.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: recipes
+          path: out/*.png
+          if-no-files-found: error
