@@ -21,6 +21,15 @@ struct BlendParams {
 Image blend(const Image& base, const Image& top, const BlendParams& params,
             const Image* mask = nullptr);
 
+struct BlurParams {
+    // Half the width of the box, as a fraction of the image size. Finite, 0 or more.
+    // A box of 1 pixel or less changes nothing. 0.5 or more gives the mean of the image.
+    float radius = 0.01f;
+};
+
+// 3 box passes in x and in y. Edge rule: the image wraps, so a tileable image stays tileable.
+Image blur(const Image& input, const BlurParams& params);
+
 struct ColorStop {
     float position;              // 0 to 1.
     std::array<float, 3> color;  // Finite RGB.

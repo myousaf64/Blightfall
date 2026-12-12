@@ -49,6 +49,55 @@ Image blend(const Image& base, const Image& top, const BlendParams& params, cons
     return out;
 }
 
+// One box pass over a line that wraps. The box is 2 * half pixels wide, half >= 0.5. It covers
+// the pixel at each end in part. Prefix sums make the cost independent of the width.
+static void box_pass(std::vector<double>& line, double half) {
+    const double whole = std::floor(half - 0.5);
+    const double part = half - 0.5 - whole;
+    const std::size_t size = line.size();
+    const std::size_t reach = static_cast<std::size_t>(whole) + 1;  // At most size.
+
+    std::vector<double> wrapped(size + 2 * reach);
+    std::vector<double> sums(wrapped.size() + 1);
+    for (std::size_t i = 0; i < wrapped.size(); ++i) {
+        wrapped[i] = line[(i + size - reach) % size];
+        sums[i + 1] = sums[i] + wrapped[i];
+    }
+    for (std::size_t i = 0; i < size; ++i) {
+        const std::size_t last = i + 2 * reach;
+        const double ends = wrapped[i] + wrapped[last];
+        line[i] = (sums[last] - sums[i + 1] + ends * part) / (2.0 * half);
+    }
+}
+
+Image blur(const Image& input, const BlurParams& params) {
+    require(std::isfinite(params.radius) && params.radius >= 0.0f,
+            "blur: radius must be finite and 0 or more");
+    const int size = input.size();
+    const double half = std::min<double>(params.radius, 0.5) * size;
+    if (half <= 0.5) {
+        return input;  // Prefix sums would lose the low bits of small pixels.
+    }
+
+    Image out = input;
+    std::vector<double> line(static_cast<std::size_t>(size));
+    for (const bool rows : {true, false}) {
+        for (int c = 0; c < input.channels(); ++c) {
+            for (int i = 0; i < size; ++i) {
+                const auto pixel = [&](int j) -> float& {
+                    return rows ? out.at(j, i, c) : out.at(i, j, c);
+                };
+                for (int j = 0; j < size; ++j) line[static_cast<std::size_t>(j)] = pixel(j);
+                for (int pass = 0; pass < 3; ++pass) box_pass(line, half);
+                for (int j = 0; j < size; ++j) {
+                    pixel(j) = static_cast<float>(line[static_cast<std::size_t>(j)]);
+                }
+            }
+        }
+    }
+    return out;
+}
+
 Image color_ramp(const Image& input, const ColorRampParams& params) {
     const std::vector<ColorStop>& stops = params.stops;
     require(input.channels() == 1, "color_ramp: input must have 1 channel, got " +
