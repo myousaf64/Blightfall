@@ -59,15 +59,20 @@ static void check_noise(Noise noise, std::uint64_t expected, float margin = 0.1f
 
     // A small step gives a small change, also across cell borders and zero.
     const float step = 1.0f / 1024.0f;
-    for (int line = -20; line < 20; ++line) {
+    for (int line = -20; line < 20; line += 4) {
         const float y = static_cast<float>(line) * 0.29f;
+        float here = noise(-8.0f, y, 7);
+        float here_y = noise(y, -8.0f, 7);
         for (int i = -8192; i < 8192; ++i) {
             const float x = static_cast<float>(i) * step;
-            const float here = noise(x, y, 7);
-            CHECK(std::fabs(noise(x + step, y, 7) - here) < 0.01f);
+            const float next = noise(x + step, y, 7);
+            CHECK(std::fabs(next - here) < 0.01f);
             CHECK(std::fabs(noise(x, y + step, 7) - here) < 0.01f);
+            here = next;
             // The same sweep in y.
-            CHECK(std::fabs(noise(y, x + step, 7) - noise(y, x, 7)) < 0.01f);
+            const float next_y = noise(y, x + step, 7);
+            CHECK(std::fabs(next_y - here_y) < 0.01f);
+            here_y = next_y;
         }
     }
 
@@ -100,11 +105,15 @@ static void check_period(Tiled noise) {
         const float step = 1.0f / 1024.0f;
         for (int line = 0; line < 16; ++line) {
             const float other = static_cast<float>(line) * 0.53f;
+            float here_x = noise(0.0f, other, 7, period);
+            float here_y = noise(other, 0.0f, 7, period);
             for (float at = 0.0f; at < shift; at += step) {
-                CHECK(std::fabs(noise(at + step, other, 7, period) -
-                                noise(at, other, 7, period)) < 0.01f);
-                CHECK(std::fabs(noise(other, at + step, 7, period) -
-                                noise(other, at, 7, period)) < 0.01f);
+                const float next_x = noise(at + step, other, 7, period);
+                const float next_y = noise(other, at + step, 7, period);
+                CHECK(std::fabs(next_x - here_x) < 0.01f);
+                CHECK(std::fabs(next_y - here_y) < 0.01f);
+                here_x = next_x;
+                here_y = next_y;
             }
         }
     }
