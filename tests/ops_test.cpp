@@ -3,6 +3,7 @@
 #include "noise/noise.hpp"
 #include "ops/ops.hpp"
 
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <limits>
@@ -82,6 +83,54 @@ static void test_blend() {
     CHECK_THROWS(blend(half, top, {}));
 }
 
+// A pixel at the corner spreads to all 4 corners. kernel holds the weights for 1 axis.
+static void check_corner(float radius, const std::vector<float>& kernel, float sum) {
+    Image image(8, 2);
+    image.at(0, 0, 1) = sum * sum;
+    const Image out = blur(image, {radius});
+    float total = 0.0f;
+    for (int y = 0; y < 8; ++y) {
+        for (int x = 0; x < 8; ++x) {
+            CHECK(out.at(x, y, 0) == 0.0f);
+            CHECK(out.at(x, y, 1) == kernel[static_cast<std::size_t>(x)] *
+                                         kernel[static_cast<std::size_t>(y)]);
+            total += out.at(x, y, 1);
+        }
+    }
+    CHECK(total == sum * sum);  // The mean does not change.
+}
+
+static void test_blur() {
+    check_corner(0.0f, {1, 0, 0, 0, 0, 0, 0, 0}, 1);
+    check_corner(0.125f, {20, 15, 6, 1, 0, 1, 6, 15}, 64);  // Box of 2 pixels.
+    check_corner(0.1875f, {7, 6, 3, 1, 0, 1, 3, 6}, 27);    // Box of 3 pixels.
+    check_corner(0.5f, std::vector<float>(8, 1), 8);        // Box of the full image.
+    check_corner(1e38f, std::vector<float>(8, 1), 8);
+
+    for (const int size : {1, 2, 7, 64}) {
+        for (const float radius : {0.0f, 0.01f, 0.3f, 0.5f, 3.0f}) {
+            const Image image = fill(size, 3, 0.3f);
+            CHECK(blur(image, {radius}).data() == image.data());
+        }
+    }
+
+    // The same stripe at 2 sizes gives the same picture.
+    Image small(32, 1);
+    Image large(64, 1);
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 32; ++x) small.at(x / 2, y / 2, 0) = large.at(x, y, 0) = 1.0f;
+    small = blur(small, {0.1f});
+    large = blur(large, {0.1f});
+    for (int x = 0; x < 32; ++x) {
+        const float mean = (large.at(2 * x, 0, 0) + large.at(2 * x + 1, 0, 0)) / 2.0f;
+        CHECK(std::fabs(mean - small.at(x, 0, 0)) < 0.01f);
+    }
+
+    CHECK(checksum(blur(noise_image(42), {0.037f})) == 0x4133d96ff5d47e16u);
+
+    for (const float radius : {-0.1f, kNan, kInf}) CHECK_THROWS(blur(small, {radius}));
+}
+
 static void test_color_ramp() {
     // Two stops at 0.5 make a hard step.
     const ColorRampParams params{{{0.25f, {0.0f, 1.0f, 0.5f}},
@@ -124,6 +173,7 @@ static void test_bits() {
 
 int main() {
     test_blend();
+    test_blur();
     test_color_ramp();
     test_bits();
     return 0;
