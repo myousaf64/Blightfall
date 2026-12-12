@@ -1,0 +1,42 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failure --no-tests=error
+      - name: Check that the version matches the tag
+        shell: bash
+        run: |
+          version="$(./build/blightgen --version)"
+          if [ "$version" != "blightgen ${TAG#v}" ]; then
+            echo "::error::The binary reports '$version'. The tag is '$TAG'."
+            exit 1
+          fi
+      - name: Package
+        shell: bash
+        run: |
+          name="blightgen-$TAG-linux-x86_64"
+          mkdir "$name"
+          cp -r build/blightgen recipes "$name/"
+          tar -czf "$name.tar.gz" "$name"
+      - name: Create the GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$TAG" "blightgen-$TAG-linux-x86_64.tar.gz" --verify-tag --title "$TAG" --generate-notes
