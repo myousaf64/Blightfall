@@ -1,0 +1,73 @@
+# Architecture
+
+`blightgen` is a command-line tool. It makes textures from JSON recipes.
+
+## Status
+
+These parts exist now:
+
+- The CMake build, the smoke tests, and the workflows.
+- `blightgen --version`.
+
+All other parts in this document are **planned**. They do not exist yet.
+The PR that adds a part also updates this section.
+
+## Folders
+
+| Folder | Job | Status |
+|---|---|---|
+| `src/main.cpp` | Command line | Only `--version` exists |
+| `src/core/` | Image type, RNG, PNG output | Planned |
+| `src/noise/` | Noise functions | Planned |
+| `src/ops/` | Operators | Planned |
+| `src/graph/` | Recipe parser and graph evaluation | Planned |
+| `recipes/` | JSON recipes | Planned |
+| `tests/` | Tests that `ctest` runs | Smoke tests exist |
+| `third_party/` | Vendored headers | `stb_image_write.h` exists |
+| `out/` | PNG output. Git ignores this folder | Planned |
+
+## Data flow (planned)
+
+```
+recipe JSON -> graph -> operators -> PNG
+```
+
+1. The parser reads the recipe and makes a graph.
+2. The graph runs the nodes in file order, on a single thread.
+3. The graph releases each node image after its last use.
+4. The tool writes one PNG for each output to `out/<recipe>_<seed>_<size>_<output>.png`.
+
+## Recipe format (planned)
+
+```json
+{
+  "nodes": [
+    {"id": "base", "op": "<operator>", "in": [], "params": {}},
+    {"id": "bumps", "op": "<operator>", "in": ["base"], "params": {}}
+  ],
+  "outputs": {"albedo": "base", "normal": "bumps"}
+}
+```
+
+- `id` is the unique name of the node.
+- `op` is the name of the operator.
+- `in` lists the input nodes. A node refers only to earlier nodes, so a cycle is not possible.
+- `params` holds the operator parameters.
+- `outputs` maps an output name to a node `id`.
+
+## Operators and images (planned)
+
+- An operator is a pure function: `(inputs, params, seed) -> image`.
+- An operator has no global state and does not change its inputs.
+- An image is square and holds float values. Its size is 1 to 8192 pixels.
+- Operators use normalized coordinates, so a recipe does not depend on the image size.
+
+## Determinism rules
+
+The same recipe, seed, and size must give the same bytes with gcc, clang, Debug, and Release.
+
+- The build uses `-ffp-contract=off`. This flag is set now.
+- Never use `-ffast-math`.
+- Use only `sqrt`, `floor`, and `fabs` from libm. Other functions can differ between libm versions.
+- A blur is 3 box passes. It does not use `exp`.
+- Make one RNG call per statement. C++ does not fix the evaluation order of function arguments.
