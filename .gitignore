@@ -1,0 +1,4 @@
+/out/
+/build*/
+/.claude/settings.local.json
+/.claude/worktrees/
