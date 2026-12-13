@@ -14,4 +14,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Worley, fBm, ridged, and domain warp noise. All 4 can tile (#12).
 - Blend and color ramp operators (#13).
 - Blur operator with 3 box passes. It wraps at the edges (#32).
+- Bricks and cells operators. Both tile (#14).
 - JSON parser for ASCII recipes, with the line and column in each error (#16).
