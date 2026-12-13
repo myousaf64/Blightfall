@@ -10,14 +10,27 @@ constexpr float kCell = 2.0f;
 constexpr float kWallHeight = 3.0f;
 constexpr float kEyeHeight = 1.6f;
 constexpr float kPlayerRadius = 0.35f;
+constexpr float kNestRadius = 0.8f;  // Targets are upright cylinders that stand on the floor.
+constexpr float kNestHeight = 2.0f;
+constexpr float kCreatureRadius = 0.4f;
+constexpr float kCreatureHeight = 1.7f;  // Above the eye, so that a level shot hits.
 constexpr float kPitchLimit = 1.5f;
 
 // Balance.
 constexpr float kPlayerSpeed = 5.0f;
 constexpr float kPlayerHealth = 100.0f;
-constexpr float kNestHealth = 300.0f;
+constexpr float kNestHealth = 500.0f;
 constexpr float kCreatureHealth = 40.0f;
 constexpr float kFireCooldown = 0.25f;
+constexpr float kFireDamage = 20.0f;
+constexpr int kMaxCreatures = 8;  // Live at the same time.
+constexpr float kSpawnInterval = 12.0f;  // For each nest.
+constexpr float kFirstSpawn = 2.0f;  // Nest n starts after n times this time.
+constexpr float kCreatureSpeed = 3.0f;
+constexpr float kAttackRange = 1.2f;
+constexpr float kAttackCooldown = 1.0f;
+constexpr float kAttackDamage = 6.0f;
+constexpr float kHurtTime = 0.15f;
 
 struct Vec2 { float x, z; };
 
@@ -45,6 +58,11 @@ public:
     Player player;
     std::vector<Nest> nests;
     std::vector<Creature> creatures;  // Holds only live creatures.
+
+private:
+    void fire();
+    void spawn(float dt);
+    void move_creatures(float dt);
 };
 
 // Cell (col, row) covers x from col * kCell and z from row * kCell.
