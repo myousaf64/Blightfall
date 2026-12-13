@@ -17,8 +17,8 @@ if(BLIGHT_SANITIZE)
   add_link_options(-fsanitize=address,undefined)
 endif()
 
-add_library(blight_core STATIC src/core/image.cpp src/core/json.cpp src/noise/noise.cpp
-            src/ops/ops.cpp src/ops/patterns.cpp src/ops/terrain.cpp)
+add_library(blight_core STATIC src/core/image.cpp src/core/json.cpp src/graph/graph.cpp
+            src/noise/noise.cpp src/ops/ops.cpp src/ops/patterns.cpp src/ops/terrain.cpp)
 target_include_directories(blight_core PUBLIC src)
 target_include_directories(blight_core SYSTEM PRIVATE third_party)
 
@@ -54,3 +54,7 @@ add_test(NAME ops COMMAND ops_test)
 add_executable(terrain_test tests/terrain_test.cpp)
 target_link_libraries(terrain_test PRIVATE blight_core)
 add_test(NAME terrain COMMAND terrain_test)
+
+add_executable(graph_test tests/graph_test.cpp)
+target_link_libraries(graph_test PRIVATE blight_core)
+add_test(NAME graph COMMAND graph_test)
