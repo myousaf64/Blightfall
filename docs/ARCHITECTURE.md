@@ -11,6 +11,7 @@ These parts exist now:
 - The RNG, the image type, the PNG writer, and the JSON parser in `src/core/`.
 - Value, Perlin, simplex, Worley, fBm, ridged, and domain warp noise in `src/noise/`.
 - The blend, blur, color ramp, bricks, cells, warp, normal-from-height, and heightmap operators in `src/ops/`.
+- The recipe validation in `src/graph/`.
 
 All other parts in this document are **planned**. They do not exist yet.
 The PR that adds a part also updates this section.
@@ -23,9 +24,9 @@ The PR that adds a part also updates this section.
 | `src/core/` | Image type, RNG, PNG output, JSON parser | Exists |
 | `src/noise/` | Noise functions | Exists |
 | `src/ops/` | Operators | Exists |
-| `src/graph/` | Recipe parser and graph evaluation | Planned |
+| `src/graph/` | Recipe validation and graph evaluation | Only the validation exists |
 | `recipes/` | JSON recipes | Planned |
-| `tests/` | Tests that `ctest` runs | Smoke, RNG, image, JSON, noise, and operator tests exist |
+| `tests/` | Tests that `ctest` runs | Smoke, RNG, image, JSON, noise, operator, and graph tests exist |
 | `third_party/` | Vendored headers | `stb_image_write.h` exists |
 | `out/` | PNG output. Git ignores this folder | Planned |
 
@@ -40,7 +41,7 @@ recipe JSON -> graph -> operators -> PNG
 3. The graph releases each node image after its last use.
 4. The tool writes one PNG for each output to `out/<recipe>_<seed>_<size>_<output>.png`.
 
-## Recipe format (planned)
+## Recipe format
 
 ```json
 {
@@ -52,7 +53,10 @@ recipe JSON -> graph -> operators -> PNG
 }
 ```
 
+- A recipe has 1 to 256 nodes and 1 to 16 outputs. `in` and `params` are optional.
+- An unknown key is an error.
 - `id` is the unique name of the node.
+- An `id` or an output name has 1 to 64 letters, digits, `_`, or `-`.
 - `op` is the name of the operator.
 - `in` lists the input nodes. A node refers only to earlier nodes, so a cycle is not possible.
 - `params` holds the operator parameters.

@@ -19,3 +19,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - JSON parser for ASCII recipes, with the line and column in each error (#16).
 - JSON numbers as double. The locale has no effect (#35).
 - Heightmap operator from fBm with domain warp. It tiles (#21).
+- Recipe validation against an operator table, with the line, column, and node id in errors (#17).
