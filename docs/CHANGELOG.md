@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Game textures from 4 recipes at start-up, with a loading bar (#64).
 - Arena grid map, player movement, and wall collision in the game logic (#65, #66).
 - Arena view with normal maps, a player lamp and fog, and mouse and keyboard control (#65, #66).
+- Gun, nests, creatures that find a path to the player, win, and loss in the game logic (#67, #68).
 
 ## [0.1.0] - 2026-12-13
 
