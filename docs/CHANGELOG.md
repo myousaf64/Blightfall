@@ -27,3 +27,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The 7 texture operators in the operator table (#18).
 - Command line that renders a recipe to PNG files: `blightgen <recipe.json> <seed> <size>` (#7).
 - Recipes for stone and dirt. A test renders each recipe, and CI fails if a recipe gives no PNG (#19).
+- Recipes for rust metal, brick wall, and blighted flesh (#20).
