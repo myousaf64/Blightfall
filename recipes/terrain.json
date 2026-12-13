@@ -1,0 +1,9 @@
+{
+  "nodes": [
+    {"id": "base", "op": "heightmap", "params": {"scale": 3, "octaves": 7, "warp": 0.7}},
+    {"id": "height", "op": "erode", "in": ["base"]},
+    {"id": "biome", "op": "biomes", "in": ["height"]},
+    {"id": "normal", "op": "normal", "in": ["height"]}
+  ],
+  "outputs": {"height": "height", "biome": "biome", "normal": "normal"}
+}
