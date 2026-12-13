@@ -1,6 +1,6 @@
 # Blightfall
 
-Textures and terrain made from small JSON recipes. The playable game is not built yet: see [#61](https://github.com/myousaf64/Blightfall/issues/61).
+Textures and terrain made from small JSON recipes. The game is in progress: see [#61](https://github.com/myousaf64/Blightfall/issues/61).
 
 ## Build
 
@@ -11,7 +11,20 @@ cmake -S . -B build
 cmake --build build -j
 ```
 
-## Run
+## Play
+
+```sh
+sudo apt install libsdl2-dev   # before the build, on Debian or Ubuntu
+./build/blightfall             # start it from the repo root
+```
+
+| Input | Action |
+|---|---|
+| Mouse | Look |
+| W, A, S, D | Move |
+| Esc | Quit |
+
+## Render a texture
 
 ```sh
 ./build/blightgen recipes/brick_wall.json 42 512   # recipe, seed, size
