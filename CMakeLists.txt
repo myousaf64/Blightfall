@@ -68,3 +68,5 @@ add_test(NAME registry COMMAND registry_test)
 add_executable(recipe_test tests/recipe_test.cpp)
 target_link_libraries(recipe_test PRIVATE blight_core)
 add_test(NAME recipe COMMAND recipe_test ${CMAKE_CURRENT_SOURCE_DIR}/recipes)
+
+add_test(NAME golden COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/golden.sh $<TARGET_FILE:blightgen>)
