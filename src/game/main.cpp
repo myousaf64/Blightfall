@@ -72,11 +72,11 @@ static World make_scene(const std::string& scene) {
     if (scene == "fight") {
         world.player.health = 60;
         world.player.cooldown = kFireCooldown;
-        world.player.hurt = 0.05f;
+        world.player.hurt = kHurtTime / 3;
         world.nests.push_back({{pos.x - 1.8f, pos.z - 5}, kNestHealth, 1, 0});
         world.nests.push_back({{pos.x - 3.5f, pos.z - 4}, 0, 1, 0});
         world.creatures.push_back({{pos.x + 0.2f, pos.z - 4}, 3.1f, kCreatureHealth, 1, 0});
-        world.creatures.push_back({{pos.x + 1.5f, pos.z - 3}, 3.6f, kCreatureHealth, 1, 0.1f});
+        world.creatures.push_back({{pos.x + 1.5f, pos.z - 3}, 3.6f, kCreatureHealth, 1, kHurtTime});
     } else if (scene == "won") {
         world.state = State::won;
         for (Nest& nest : world.nests) {

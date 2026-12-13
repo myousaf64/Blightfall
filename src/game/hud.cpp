@@ -80,7 +80,7 @@ void Hud::draw(const World& world, int width, int height) const {
     const int unit = std::max(std::min(width, height) / 240, 1);  // Scales the HUD.
     const Player& player = world.player;
     if (player.hurt > 0) {
-        rect(0, 0, width, height, {0.6f, 0.0f, 0.0f, std::min(player.hurt * 2.5f, 0.4f)});
+        rect(0, 0, width, height, {0.6f, 0.0f, 0.0f, 0.4f * player.hurt / kHurtTime});
     }
 
     const int margin = 6 * unit;
