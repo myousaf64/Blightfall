@@ -11,7 +11,7 @@ These parts exist now:
 - The RNG, the image type, the PNG writer, and the JSON parser in `src/core/`.
 - Value, Perlin, simplex, Worley, fBm, ridged, and domain warp noise in `src/noise/`.
 - The blend, blur, color ramp, bricks, cells, warp, normal-from-height, heightmap, and biome map operators in `src/ops/`.
-- The recipe validation in `src/graph/`.
+- The recipe validation and the graph evaluation in `src/graph/`.
 
 All other parts in this document are **planned**. They do not exist yet.
 The PR that adds a part also updates this section.
@@ -24,7 +24,7 @@ The PR that adds a part also updates this section.
 | `src/core/` | Image type, RNG, PNG output, JSON parser | Exists |
 | `src/noise/` | Noise functions | Exists |
 | `src/ops/` | Operators | Exists |
-| `src/graph/` | Recipe validation and graph evaluation | Only the validation exists |
+| `src/graph/` | Recipe validation and graph evaluation | Exists |
 | `recipes/` | JSON recipes | Planned |
 | `tests/` | Tests that `ctest` runs | Smoke, RNG, image, JSON, noise, operator, and graph tests exist |
 | `third_party/` | Vendored headers | `stb_image_write.h` exists |

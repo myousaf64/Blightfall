@@ -5,10 +5,47 @@
 
 namespace {
 
+std::vector<std::uint64_t> seeds;
+std::vector<std::weak_ptr<const Image>> seen;
+std::vector<std::string> lives;  // For each "add" run: 'L' = a seen input is live, '.' = released.
+
+Image fill(const std::vector<ImagePtr>&, const Json& params, std::uint64_t seed, int size) {
+    seeds.push_back(seed);
+    const Json* value = params.find("value");
+    Image out(size, 1);
+    out.at(size - 1, size - 1, 0) = value ? static_cast<float>(value->as_number()) : 1.0f;
+    return out;
+}
+
+Image add(const std::vector<ImagePtr>& inputs, const Json&, std::uint64_t, int size) {
+    seen.insert(seen.end(), inputs.begin(), inputs.end());
+    lives.emplace_back();
+    for (const auto& image : seen) {
+        lives.back() += image.expired() ? '.' : 'L';
+    }
+    Image out(size, 1);
+    for (const ImagePtr& input : inputs) {
+        out.at(size - 1, size - 1, 0) += input->at(size - 1, size - 1, 0);
+    }
+    return out;
+}
+
+Image fail(const std::vector<ImagePtr>&, const Json& params, std::uint64_t, int) {
+    if (const Json* list = params.find("list")) {
+        list->as_array().at(0).as_number();
+    }
+    throw std::invalid_argument("bad value");
+}
+
+Image grow(const std::vector<ImagePtr>&, const Json&, std::uint64_t, int size) {
+    return Image(size + 1, 1);
+}
+
 const std::vector<Operator> kOperators = {
-    {"fill", 0, 0, {{"value", ParamType::number}, {"tile", ParamType::boolean}}, nullptr},
-    {"add", 1, 2, {}, nullptr},
-    {"fail", 0, 0, {{"mode", ParamType::string}, {"list", ParamType::array}}, nullptr},
+    {"fill", 0, 0, {{"value", ParamType::number}, {"tile", ParamType::boolean}}, fill},
+    {"add", 1, 2, {}, add},
+    {"fail", 0, 0, {{"mode", ParamType::string}, {"list", ParamType::array}}, fail},
+    {"grow", 0, 0, {}, grow},
 };
 
 std::string error_of(const std::string& recipe) {
@@ -118,9 +155,73 @@ void test_recipe() {
           std::map<std::string, std::size_t>{{"albedo", 2}, {"copy_2", 2}, {"height-1", 0}});
 }
 
+std::string run_error(const std::string& node) {
+    const Recipe recipe = read_recipe(second_node(node), kOperators);
+    try {
+        evaluate(recipe, 0, 4);
+    } catch (const std::runtime_error& error) {
+        return error.what();
+    }
+    return "no error";
+}
+
+void test_run_errors() {
+    CHECK(run_error(R"({"id":"b","op":"fail"})") ==
+          "line 2, column 1: bad value (node \"b\")");
+    CHECK(run_error(R"({"id":"b","op":"fail","params":{"list":[true]}})") ==
+          "line 2, column 41: expected a number, got a boolean (node \"b\")");
+    CHECK(run_error(R"({"id":"b","op":"grow"})") ==
+          "line 2, column 1: \"grow\" returned an image of size 5, expected 4 (node \"b\")");
+    const Recipe recipe = read_recipe(second_node(R"({"id":"b","op":"fill"})"), kOperators);
+    for (const int size : {0, Image::kMaxSize + 1}) {
+        bool thrown = false;
+        try {
+            evaluate(recipe, 0, size);
+        } catch (const std::invalid_argument&) {
+            thrown = true;
+        }
+        CHECK(thrown);
+    }
+}
+
+void test_evaluate() {
+    const Recipe recipe = read_recipe(R"({"nodes":[
+        {"id":"a","op":"fill","params":{"value":0.25}},
+        {"id":"b","op":"add","in":["a"]},
+        {"id":"c","op":"add","in":["a","b"]},
+        {"id":"d","op":"add","in":["c"]}],
+        "outputs":{"albedo":"d","height":"b","copy":"b"}})", kOperators);
+    for (const int size : {1, 4}) {
+        seen.clear();
+        lives.clear();
+        const auto images = evaluate(recipe, 0, size);
+        CHECK(images.size() == 3);
+        CHECK(images.at("albedo")->size() == size);
+        CHECK(images.at("albedo")->at(size - 1, size - 1, 0) == 0.5f);
+        CHECK(images.at("height")->at(size - 1, size - 1, 0) == 0.25f);
+        CHECK(images.at("copy") == images.at("height"));
+        // The inputs in order: a, then a and b, then c. Node d runs after the release of a.
+        CHECK(lives == std::vector<std::string>{"L", "LLL", "..LL"});
+        CHECK(seen[3].expired());
+    }
+}
+
+void test_seeds() {
+    // The expected values come from a separate Python version of the hash.
+    CHECK(node_seed(0, "a") == 0x02c0bdbf481420f8u);
+    CHECK(node_seed(0, "b") == 0x3e35b21bfb9b6405u);
+    CHECK(node_seed(7, "a") == 0x0c556c997d01e47bu);
+    seeds.clear();
+    evaluate(read_recipe(second_node(R"({"id":"b","op":"fill"})"), kOperators), 7, 1);
+    CHECK(seeds == std::vector<std::uint64_t>{node_seed(7, "a"), node_seed(7, "b")});
+}
+
 }  // namespace
 
 int main() {
     test_errors();
     test_recipe();
+    test_run_errors();
+    test_evaluate();
+    test_seeds();
 }
