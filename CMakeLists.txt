@@ -32,7 +32,7 @@ find_package(OpenGL REQUIRED)
 # Game logic without SDL and OpenGL, so that the test needs no display.
 add_library(blight_game STATIC src/game/world.cpp)
 target_include_directories(blight_game PUBLIC src)
-add_executable(blightfall src/game/main.cpp src/game/render.cpp
+add_executable(blightfall src/game/main.cpp src/game/hud.cpp src/game/render.cpp
                src/game/textures.cpp)
 target_link_libraries(blightfall PRIVATE blight_core blight_game SDL2::SDL2 OpenGL::GL)
 

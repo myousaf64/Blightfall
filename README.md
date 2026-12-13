@@ -22,6 +22,8 @@ sudo apt install libsdl2-dev   # before the build, on Debian or Ubuntu
 |---|---|
 | Mouse | Look |
 | W, A, S, D | Move |
+| Left mouse button | Fire |
+| R | Restart after a win or a loss |
 | Esc | Quit |
 
 ## Render a texture

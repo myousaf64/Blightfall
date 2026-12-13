@@ -1,4 +1,4 @@
-// The game: blightfall [--screenshot <file>]
+// The game: blightfall [--screenshot <file> [fight|won|lost]]
 #include "core/image.hpp"
 #include "game/render.hpp"
 
@@ -64,8 +64,35 @@ static void show_progress(SDL_Window* window, int ready) {
     SDL_GL_SwapWindow(window);
 }
 
+// Puts the player in front of a nest and a creature, so that a screenshot shows everything.
+// Throws std::runtime_error for an unknown scene.
+static World make_scene(const std::string& scene) {
+    World world;
+    const Vec2 pos = world.player.pos;
+    if (scene == "fight") {
+        world.player.health = 60;
+        world.player.cooldown = kFireCooldown;
+        world.player.hurt = kHurtTime / 3;
+        world.nests.push_back({{pos.x - 1.8f, pos.z - 5}, kNestHealth, 1, 0});
+        world.nests.push_back({{pos.x - 3.5f, pos.z - 4}, 0, 1, 0});
+        world.creatures.push_back({{pos.x + 0.2f, pos.z - 4}, 3.1f, kCreatureHealth, 1, 0});
+        world.creatures.push_back({{pos.x + 1.5f, pos.z - 3}, 3.6f, kCreatureHealth, 1, kHurtTime});
+    } else if (scene == "won") {
+        world.state = State::won;
+        for (Nest& nest : world.nests) {
+            nest.health = 0;
+        }
+    } else if (scene == "lost") {
+        world.state = State::lost;
+        world.player.health = 0;
+    } else if (!scene.empty()) {
+        throw std::runtime_error("unknown scene '" + scene + "'");
+    }
+    return world;
+}
+
 // Draws into a framebuffer object, so the window manager and the display have no effect.
-static void screenshot(const Renderer& renderer, const char* path) {
+static void screenshot(const Renderer& renderer, const World& world, const char* path) {
     GLuint framebuffer = 0;
     GLuint buffers[2] = {};
     glGenFramebuffers(1, &framebuffer);
@@ -80,7 +107,7 @@ static void screenshot(const Renderer& renderer, const char* path) {
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         throw std::runtime_error("screenshot: the framebuffer is not complete");
     }
-    renderer.draw(World(), kShotSize, kShotSize);
+    renderer.draw(world, 0, kShotSize, kShotSize);
 
     Image image(kShotSize, 3);
     for (int y = 0; y < kShotSize; ++y) {  // OpenGL starts at the bottom row, a PNG at the top.
@@ -106,6 +133,9 @@ static void play(SDL_Window* window, const Renderer& renderer) {
         input.forward = static_cast<float>(keys[SDL_SCANCODE_W] - keys[SDL_SCANCODE_S]);
         input.right = static_cast<float>(keys[SDL_SCANCODE_D] - keys[SDL_SCANCODE_A]);
         const Uint64 now = SDL_GetPerformanceCounter();
+        if (world.state != State::playing && keys[SDL_SCANCODE_R] != 0) {
+            world = World();
+        }
         pending += std::min(static_cast<double>(now - last) / frequency, kMaxFrame);
         last = now;
         for (; pending >= kStep; pending -= kStep) {
@@ -119,13 +149,14 @@ static void play(SDL_Window* window, const Renderer& renderer) {
         int width = 0;
         int height = 0;
         SDL_GL_GetDrawableSize(window, &width, &height);
-        renderer.draw(world, width, height);
+        renderer.draw(world, static_cast<float>(SDL_GetTicks()) / 1000, width, height);
         check_gl("draw");
         SDL_GL_SwapWindow(window);
     }
 }
 
-static void run(const char* shot_path) {
+static void run(const char* shot_path, const std::string& scene) {
+    const World shot_world = make_scene(scene);
     const auto recipes = read_material_recipes();  // A bad recipe fails before the window opens.
     check_sdl(SDL_Init(SDL_INIT_VIDEO) == 0, "cannot start SDL");
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
@@ -155,7 +186,7 @@ static void run(const char* shot_path) {
     const Renderer renderer(materials);
     check_gl("cannot build the arena");
     if (shot_path != nullptr) {
-        screenshot(renderer, shot_path);
+        screenshot(renderer, shot_world, shot_path);
     } else if (!quit) {
         play(window, renderer);
     }
@@ -164,14 +195,14 @@ static void run(const char* shot_path) {
 }
 
 int main(int argc, char** argv) {
-    const bool shot = argc == 3 && std::strcmp(argv[1], "--screenshot") == 0;
+    const bool shot = (argc == 3 || argc == 4) && std::strcmp(argv[1], "--screenshot") == 0;
     if (argc != 1 && !shot) {
-        std::fputs("usage: blightfall [--screenshot <file.png>]\n", stderr);
+        std::fputs("usage: blightfall [--screenshot <file.png> [fight|won|lost]]\n", stderr);
         return 2;
     }
     int exit_code = 0;
     try {
-        run(shot ? argv[2] : nullptr);
+        run(shot ? argv[2] : nullptr, argc == 4 ? argv[3] : "");
     } catch (const std::exception& error) {
         std::fprintf(stderr, "blightfall: %s\n", error.what());
         exit_code = 1;
