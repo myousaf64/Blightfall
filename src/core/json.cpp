@@ -1,6 +1,8 @@
 #include "core/json.hpp"
 
+#include <charconv>
 #include <set>
+#include <system_error>
 
 void Json::fail_type(const char* expected) const {
     static constexpr const char* kNames[] = {"null",     "a boolean", "a number",
@@ -78,12 +80,52 @@ struct Parser {
             case '{': return parse_object(depth + 1);
             case '"': return parse_string();
         }
+        if (c == '-' || is_digit(c)) {
+            return parse_number();
+        }
         const bool is_true = accept("true");
         if (is_true || accept("false")) {
             return is_true;
         }
         require(accept("null"), "expected a value");
         return nullptr;
+    }
+
+    static bool is_digit(char c) { return c >= '0' && c <= '9'; }
+
+    void skip_digits() {
+        require(is_digit(peek()), "expected a digit");
+        while (is_digit(peek())) {
+            ++pos;
+        }
+    }
+
+    // Checks the grammar first, because from_chars also accepts "inf", "nan", and "01".
+    double parse_number() {
+        const std::size_t start = pos;
+        pos += peek() == '-' ? 1 : 0;
+        if (peek() == '0') {
+            ++pos;
+            require(!is_digit(peek()), "a number cannot have a leading zero");
+        } else {
+            skip_digits();
+        }
+        if (peek() == '.') {
+            ++pos;
+            skip_digits();
+        }
+        if (peek() == 'e' || peek() == 'E') {
+            ++pos;
+            pos += peek() == '+' || peek() == '-' ? 1 : 0;
+            skip_digits();
+        }
+        double value = 0.0;
+        // from_chars does not use the locale.
+        const std::errc error =
+            std::from_chars(text.data() + start, text.data() + pos, value).ec;
+        pos = error == std::errc{} ? pos : start;
+        require(pos != start, "the number is out of range");
+        return value;
     }
 
     Json::Array parse_array(int depth) {
