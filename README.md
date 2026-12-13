@@ -7,7 +7,7 @@ Textures and terrain made from small JSON recipes. The game `blightfall` uses th
 Download `blightgen-v0.2.0-linux-x86_64.tar.gz` from the [releases page](https://github.com/myousaf64/Blightfall/releases) and unpack it. Run these commands in the unpacked folder:
 
 ```sh
-sudo apt install libsdl2-2.0-0   # on Debian or Ubuntu
+sudo apt install libsdl2-2.0-0 libgl1   # on Debian or Ubuntu
 ./blightfall
 ```
 

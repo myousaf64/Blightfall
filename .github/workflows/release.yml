@@ -51,5 +51,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          notes="The game needs SDL2: \`sudo apt install libsdl2-2.0-0\`. Start \`./blightfall\` from the unpacked folder."
+          notes="The game needs SDL2 and OpenGL: \`sudo apt install libsdl2-2.0-0 libgl1\`. Start \`./blightfall\` from the unpacked folder."
           gh release create "$TAG" "blightgen-$TAG-linux-x86_64.tar.gz" --verify-tag --title "$TAG" --notes "$notes" --generate-notes
