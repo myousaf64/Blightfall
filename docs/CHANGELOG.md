@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
 ### Added
 
 - Game window `blightfall` with SDL2, OpenGL 3.3, a 60 Hz logic step, and `--screenshot` (#63).
@@ -12,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Arena view with normal maps, a player lamp and fog, and mouse and keyboard control (#65, #66).
 - Nests, creatures, a gun with a visible shot, a HUD, win and lose screens, and a restart key (#67, #68).
 - Gun, nests, creatures that find a path to the player, win, and loss in the game logic (#67, #68).
+- The release archive holds the game `blightfall`. The release workflow checks a screenshot from the archive (#69).
 
 ## [0.1.0] - 2026-12-13
 

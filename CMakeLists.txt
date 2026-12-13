@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(blightgen VERSION 0.1.0 LANGUAGES CXX)
+project(blightgen VERSION 0.2.0 LANGUAGES CXX)
 
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
@@ -28,6 +28,8 @@ target_include_directories(blightgen SYSTEM PRIVATE third_party)
 target_link_libraries(blightgen PRIVATE blight_core)
 
 find_package(SDL2 REQUIRED)
+# Link libGL.so.1. Many PCs do not have libOpenGL.so.0.
+set(OpenGL_GL_PREFERENCE LEGACY)
 find_package(OpenGL REQUIRED)
 # Game logic without SDL and OpenGL, so that the test needs no display.
 add_library(blight_game STATIC src/game/world.cpp)

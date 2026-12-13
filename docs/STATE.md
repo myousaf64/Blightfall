@@ -3,8 +3,9 @@
 The orchestrator updates this file. Maximum 30 lines. GitHub Issues are the only todo list.
 
 - **Milestone:** v0.2.0 Playable demo
-- **Last merged PR:** #59 release 0.1.0
-- **Next:** the game steps in #61, in order
+- **Last merged PR:** #76 nests, creatures, the gun and the HUD
+- **In progress:** step 7 of #61, the release v0.2.0 (#69, PR #72)
+- **Next:** a play test by the repo owner
 - **Blocked:** none
 
 ## Process
