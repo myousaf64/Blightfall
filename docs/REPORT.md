@@ -56,6 +56,6 @@ Backlog, all P2:
 
 Limits:
 
-- Some PRs are larger than 200 lines or 5 files. Each PR body or issue states why.
+- Some PRs are larger than 200 lines or 5 files.
 - A recipe render at size 8192 is UNVERIFIED.
 - The release binary is UNVERIFIED on systems with an older glibc than Ubuntu 24.04.
