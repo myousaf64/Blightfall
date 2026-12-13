@@ -49,16 +49,21 @@ jobs:
           shopt -s nullglob
           recipes=(recipes/*.json)
           if [ ${#recipes[@]} -eq 0 ]; then
-            echo "::notice::recipes/ has no json file. Nothing to render."
-            exit 0
+            echo "::error::recipes/ has no json file."
+            exit 1
           fi
           mkdir -p out
           for recipe in "${recipes[@]}"; do
             echo "$recipe"
             ./build/blightgen "$recipe" 42 512
+            name=$(basename "$recipe" .json)
+            images=(out/"$name"_42_512_*.png)
+            if [ ${#images[@]} -eq 0 ]; then
+              echo "::error::$recipe gives no PNG file."
+              exit 1
+            fi
           done
       - name: Upload PNG files
-        if: hashFiles('recipes/*.json') != ''
         uses: actions/upload-artifact@v7
         with:
           name: recipes

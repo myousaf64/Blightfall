@@ -12,6 +12,7 @@ These parts exist now:
 - Value, Perlin, simplex, Worley, fBm, ridged, and domain warp noise in `src/noise/`.
 - The blend, blur, color ramp, bricks, cells, warp, normal-from-height, heightmap, biome map, and erosion operators in `src/ops/`.
 - The recipe validation and the graph evaluation in `src/graph/`.
+- The stone and dirt recipes in `recipes/`.
 
 All other parts in this document are **planned**. They do not exist yet.
 The PR that adds a part also updates this section.
@@ -25,8 +26,8 @@ The PR that adds a part also updates this section.
 | `src/noise/` | Noise functions | Exists |
 | `src/ops/` | Operators | Exists |
 | `src/graph/` | Recipe validation and graph evaluation | Exists |
-| `recipes/` | JSON recipes | Planned |
-| `tests/` | Tests that `ctest` runs | Smoke, RNG, image, JSON, noise, operator, and graph tests exist |
+| `recipes/` | JSON recipes. Each one has the outputs `albedo` and `normal` | Stone and dirt exist |
+| `tests/` | Tests that `ctest` runs | Smoke, RNG, image, JSON, noise, operator, graph, and recipe tests exist |
 | `third_party/` | Vendored headers | `stb_image_write.h` exists |
 | `out/` | PNG output. The tool creates it, and Git ignores it | Exists |
 
