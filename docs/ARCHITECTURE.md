@@ -26,7 +26,7 @@ The PR that adds a part also updates this section.
 | `src/noise/` | Noise functions | Exists |
 | `src/ops/` | Operators | Exists |
 | `src/graph/` | Recipe validation and graph evaluation | Exists |
-| `recipes/` | JSON recipes. Each one has the outputs `albedo` and `normal` | 5 recipes exist |
+| `recipes/` | JSON recipes. A material has the outputs `albedo` and `normal`. The terrain has `height`, `biome`, and `normal` | 6 recipes exist |
 | `tests/` | Tests that `ctest` runs | Smoke, RNG, image, JSON, noise, operator, graph, and recipe tests exist |
 | `third_party/` | Vendored headers | `stb_image_write.h` exists |
 | `out/` | PNG output. The tool creates it, and Git ignores it | Exists |
