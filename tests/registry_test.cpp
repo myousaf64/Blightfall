@@ -124,6 +124,29 @@ void test_noises() {
     }
 }
 
+// The expected values are the defaults in docs/ARCHITECTURE.md.
+void test_noise_defaults() {
+    const std::vector<std::string> nodes = {
+        R"(value_noise")", R"(perlin_noise")", R"(simplex_noise")", R"(worley_noise")",
+        R"(fbm_noise")",   R"(ridged_noise")", R"(warp_noise")"};
+    const auto images = run(nodes, 16);
+    for (int y = 0; y < 16; ++y) {
+        for (int x = 0; x < 16; ++x) {
+            const float u = (static_cast<float>(x) + 0.5f) / 2.0f;
+            const float v = (static_cast<float>(y) + 0.5f) / 2.0f;
+            const auto pixel = [&](const char* name) { return images.at(name)->at(x, y, 0); };
+            const auto seed = [](const char* name) { return node_seed(42, name); };
+            CHECK(pixel("value_noise") == value_noise(u, v, seed("value_noise"), 8));
+            CHECK(pixel("perlin_noise") == perlin_noise(u, v, seed("perlin_noise"), 8));
+            CHECK(pixel("simplex_noise") == simplex_noise(u, v, seed("simplex_noise")));
+            CHECK(pixel("worley_noise") == worley_noise(u, v, seed("worley_noise"), 8));
+            CHECK(pixel("fbm_noise") == fbm_noise(u, v, seed("fbm_noise"), 8, 5));
+            CHECK(pixel("ridged_noise") == ridged_noise(u, v, seed("ridged_noise"), 8, 5));
+            CHECK(pixel("warp_noise") == warp_noise(u, v, seed("warp_noise"), 8, 5, 1.0f));
+        }
+    }
+}
+
 void test_operators() {
     for (const int size : {1, 16}) {
         const auto images = run(with_noises(kDefaults), size);
@@ -218,7 +241,9 @@ void test_noise_errors() {
               "line 1, column 69: \"strength\" must be a number from 0 to 16"
               " (node \"warp_noise\")");
     }
-    // The limits are valid. The type check is in the recipe validation.
+    CHECK(error_of(R"(fbm_noise","params":{"scale":"4"})") ==
+          "line 1, column 64: \"scale\" must be a number" + node);
+    // The limits are valid.
     CHECK(error_of(R"(warp_noise","params":{"scale":1024,"octaves":8,"strength":16})") ==
           "no error");
     CHECK(error_of(R"(value_noise","params":{"octaves":2})").find("unknown parameter") !=
@@ -230,6 +255,7 @@ void test_noise_errors() {
 int main() {
     test_table();
     test_noises();
+    test_noise_defaults();
     test_operators();
     test_noise_errors();
     test_operator_errors();
