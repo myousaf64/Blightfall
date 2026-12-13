@@ -120,5 +120,6 @@ The same recipe, seed, and size must give the same bytes with gcc, clang, Debug,
 - The build uses `-ffp-contract=off`. This flag is set now.
 - Never use `-ffast-math`.
 - Use only `sqrt`, `floor`, and `fabs` from libm. Other functions can differ between libm versions.
+  This rule is for the generator only. `src/game/` can use `sin`, `cos`, and `atan2`.
 - A blur is 3 box passes. It does not use `exp`.
 - Make one RNG call per statement. C++ does not fix the evaluation order of function arguments.
