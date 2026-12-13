@@ -53,7 +53,7 @@ Obey the determinism rules in [ARCHITECTURE.md](ARCHITECTURE.md#determinism-rule
 
 A PR can have the branch of an earlier PR as its base.
 
-1. A human merges. Agents never merge.
+1. The repo owner or the orchestrator merges, only with green CI and an APPROVE review. Other agents never merge.
 2. Merge only the PR whose base is `main`. Use a squash merge.
 3. Change the base of the next PR to `main`.
 4. Merge `origin/main` into the branch of the next PR. Run the tests, then push.
