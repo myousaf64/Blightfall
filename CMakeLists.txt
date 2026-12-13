@@ -27,6 +27,11 @@ add_executable(blightgen src/main.cpp)
 target_include_directories(blightgen SYSTEM PRIVATE third_party)
 target_link_libraries(blightgen PRIVATE blight_core)
 
+find_package(SDL2 REQUIRED)
+find_package(OpenGL REQUIRED)
+add_executable(blightfall src/game/main.cpp)
+target_link_libraries(blightfall PRIVATE blight_core SDL2::SDL2 OpenGL::GL)
+
 enable_testing()
 add_executable(smoke_test tests/smoke_test.cpp)
 add_test(NAME smoke_version COMMAND smoke_test $<TARGET_FILE:blightgen> version)
@@ -70,3 +75,8 @@ target_link_libraries(recipe_test PRIVATE blight_core)
 add_test(NAME recipe COMMAND recipe_test ${CMAKE_CURRENT_SOURCE_DIR}/recipes)
 
 add_test(NAME golden COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/golden.sh $<TARGET_FILE:blightgen>)
+
+# CI has no display. An SDL error must give a message and exit code 1.
+add_test(NAME game_error COMMAND sh -c
+         [[out=$(SDL_VIDEODRIVER=none "$1" 2>&1); [ $? -eq 1 ] && echo "$out" | grep "cannot start SDL: ."]]
+         sh $<TARGET_FILE:blightfall>)

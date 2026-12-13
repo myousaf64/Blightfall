@@ -2,9 +2,9 @@
 
 The orchestrator updates this file. Maximum 30 lines. GitHub Issues are the only todo list.
 
-- **Milestone:** v0.1.0 Generator, released
+- **Milestone:** v0.2.0 Playable demo
 - **Last merged PR:** #59 release 0.1.0
-- **Next:** the plan for phase 2, a small playable game
+- **Next:** the game steps in #61, in order
 - **Blocked:** none
 
 ## Process
