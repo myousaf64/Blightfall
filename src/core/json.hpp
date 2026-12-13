@@ -47,6 +47,6 @@ private:
 };
 
 // Reads a strict subset of RFC 8259. Throws JsonError for bad input and also for:
-// numbers (#35), \u escapes, bytes above 0x7F, duplicate keys, more than 64 nested levels,
-// and more than 1 MiB.
+// numbers out of the range of double, \u escapes, bytes above 0x7F, duplicate keys,
+// more than 64 nested levels, and more than 1 MiB.
 Json parse_json(std::string_view text);

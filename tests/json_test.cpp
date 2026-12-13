@@ -1,6 +1,7 @@
 #include "check.hpp"
 #include "core/json.hpp"
 
+#include <clocale>
 #include <functional>
 #include <string>
 #include <vector>
@@ -27,7 +28,65 @@ static void rejects(const std::function<void()>& action, const std::string& expe
     CHECK(actual == expected);
 }
 
+static void test_numbers() {
+    // This locale has a decimal comma. The call has no effect if the locale is not installed.
+    std::setlocale(LC_ALL, "en_DK.utf8");
+    const struct { const char* text; double value; } valid[] = {
+        {"0", 0.0},
+        {"7", 7.0},
+        {"-12.5", -12.5},
+        {"0.1", 0x1.999999999999ap-4},
+        {"10.050", 10.05},
+        {"1e3", 1000.0},
+        {"1E+3", 1000.0},
+        {"25e-2", 0.25},
+        {"0e0", 0.0},
+        {"1e00", 1.0},
+        {"9007199254740993", 9007199254740992.0},
+        {"1.7976931348623157e308", 0x1.fffffffffffffp+1023},
+        {"2.2250738585072014e-308", 0x1p-1022},
+        {"5e-324", 0x1p-1074},
+    };
+    for (const auto& item : valid) {
+        std::printf("number: %s\n", item.text);
+        CHECK(parse(item.text).as_number() == item.value);
+    }
+    CHECK(1.0 / parse("-0").as_number() < 0.0);
+    const Json list = parse("[1,-2 ,3.5\n]");
+    CHECK(list.as_array().size() == 3 && list.as_array()[2].as_number() == 3.5);
+    rejects([&] { list.as_array()[1].as_bool(); },
+            "line 1, column 4: expected a boolean, got a number");
+
+    const struct { const char* text; const char* error; } invalid[] = {
+        {"01", "line 1, column 2: a number cannot have a leading zero"},
+        {"-00", "line 1, column 3: a number cannot have a leading zero"},
+        {"+1", "line 1, column 1: expected a value"},
+        {".5", "line 1, column 1: expected a value"},
+        {"-", "line 1, column 2: unexpected end of input"},
+        {"1.", "line 1, column 3: unexpected end of input"},
+        {"1e+", "line 1, column 4: unexpected end of input"},
+        {"-.5", "line 1, column 2: expected a digit"},
+        {"- 1", "line 1, column 2: expected a digit"},
+        {"-Infinity", "line 1, column 2: expected a digit"},
+        {"-nan", "line 1, column 2: expected a digit"},
+        {"[1.]", "line 1, column 4: expected a digit"},
+        {"1.e5", "line 1, column 3: expected a digit"},
+        {"[1e]", "line 1, column 4: expected a digit"},
+        {"0x10", "line 1, column 2: text after the root value"},
+        {"1,5", "line 1, column 2: text after the root value"},
+        {"1.5.2", "line 1, column 4: text after the root value"},
+        {"1e5.5", "line 1, column 4: text after the root value"},
+        {"1e309", "line 1, column 1: the number is out of range"},
+        {"[0,\n -1e309]", "line 2, column 2: the number is out of range"},
+        {"1e-400", "line 1, column 1: the number is out of range"},
+    };
+    for (const auto& item : invalid) {
+        rejects([&] { parse(item.text); }, item.error);
+    }
+}
+
 int main() {
+    test_numbers();
     CHECK(parse("null").is_null() && !parse("false").is_null());
     CHECK(parse(" \t\r\ntrue ").as_bool() && !parse("false").as_bool());
     CHECK(parse("\"\"").as_string().empty() && parse("\"\x7F\"").as_string() == "\x7F");
