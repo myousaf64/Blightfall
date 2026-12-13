@@ -4,7 +4,7 @@ Textures and terrain made from small JSON recipes. The playable game is not buil
 
 ## Build
 
-Needs Linux, CMake 3.22 and a C++17 compiler.
+Needs Linux, CMake 3.22, a C++17 compiler, SDL2 (`libsdl2-dev`) and OpenGL.
 
 ```sh
 cmake -S . -B build
