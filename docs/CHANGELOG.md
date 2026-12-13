@@ -17,3 +17,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Bricks and cells operators. Both tile (#14).
 - Warp and normal-from-height operators. Both wrap at the edges (#15).
 - Heightmap operator from fBm with domain warp. It tiles (#21).
+- Biome map operator from height, slope, and moisture. It tiles (#39).
