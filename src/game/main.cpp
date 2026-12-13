@@ -82,9 +82,13 @@ static World make_scene(const std::string& scene) {
         for (Nest& nest : world.nests) {
             nest.health = 0;
         }
+        // The last hit stays in the world, but the end screens must not show it.
+        world.nests.push_back({{pos.x - 1.8f, pos.z - 5}, 0, 1, kHurtTime});
+        world.player.hurt = kHurtTime;
     } else if (scene == "lost") {
         world.state = State::lost;
         world.player.health = 0;
+        world.player.hurt = kHurtTime;
     } else if (!scene.empty()) {
         throw std::runtime_error("unknown scene '" + scene + "'");
     }
