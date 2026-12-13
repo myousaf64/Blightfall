@@ -46,7 +46,7 @@ out vec3 tangent;
 out vec2 uv;
 void main() {
     position = model * in_position + offset;
-    normal = normalize(model * in_normal);
+    normal = normalize(transpose(inverse(model)) * in_normal);
     tangent = normalize(model * in_tangent);
     uv = in_uv;
     vec3 view = (position - eye) * camera;
@@ -206,13 +206,14 @@ void add_box(std::vector<Vertex>& mesh, Vec3 center, Vec3 size) {
     }
 }
 
-// The bodies fill the target cylinders of the game logic. They stand at y = 0 and look along -z.
+// A nest stays 0.76 m or less from its axis, so a shot at its visible foot hits.
+// The bodies stand at y = 0 and look along -z.
 std::vector<Vertex> build_nest() {
     std::vector<Vertex> mesh;
-    add_blob(mesh, {0, 0.75f, 0}, {0.70f, 1.15f, 0.70f}, 0.22f);
-    add_blob(mesh, {0.45f, 0.3f, 0.35f}, {0.40f, 0.50f, 0.40f}, 0.15f);
-    add_blob(mesh, {-0.50f, 0.25f, 0.20f}, {0.35f, 0.45f, 0.40f}, 0.15f);
-    add_blob(mesh, {0.05f, 0.25f, -0.55f}, {0.40f, 0.40f, 0.35f}, 0.15f);
+    add_blob(mesh, {0, 0.75f, 0}, {0.62f, 1.15f, 0.62f}, 0.22f);
+    add_blob(mesh, {0.28f, 0.3f, 0.22f}, {0.34f, 0.50f, 0.34f}, 0.15f);
+    add_blob(mesh, {-0.34f, 0.25f, 0.14f}, {0.33f, 0.45f, 0.33f}, 0.15f);
+    add_blob(mesh, {0.03f, 0.25f, -0.37f}, {0.33f, 0.40f, 0.33f}, 0.15f);
     return mesh;
 }
 
@@ -222,7 +223,7 @@ std::vector<Vertex> build_creature() {
     add_blob(mesh, {0, 1.45f, -0.12f}, {0.19f, 0.23f, 0.22f}, 0.12f);
     for (const float side : {-1.0f, 1.0f}) {
         add_blob(mesh, {side * 0.15f, 0.35f, 0.05f}, {0.10f, 0.42f, 0.11f}, 0.15f);
-        add_blob(mesh, {side * 0.34f, 1.05f, -0.28f}, {0.08f, 0.09f, 0.42f}, 0.15f);
+        add_blob(mesh, {side * 0.32f, 1.05f, -0.12f}, {0.08f, 0.09f, 0.27f}, 0.15f);
     }
     return mesh;
 }
@@ -337,7 +338,7 @@ void Renderer::draw(const World& world, float time, int width, int height) const
         const Glow rest = alive ? Glow{0.5f, 0.04f, 0.02f, 0.10f + 0.05f * pulse}
                                 : Glow{0.01f, 0.01f, 0.01f, 0.8f};
         draw_mesh(nest_, kBlightedFlesh, {nest.pos.x, 0, nest.pos.z}, model,
-                  nest.hurt > 0 ? hit : rest);
+                  alive && nest.hurt > 0 ? hit : rest);
     }
     for (const Creature& creature : world.creatures) {
         const float bob = std::sin(creature.pos.x * 3.1f + creature.pos.z * 4.3f + time * 2);
