@@ -18,6 +18,8 @@ struct Material {
     GLuint normal;  // Linear. A shader must change 0..1 to -1..1.
 };
 
+using Materials = std::array<Material, kMaterialCount>;
+
 // Reads and checks the recipes in the folder recipes/ of the current directory. Needs no OpenGL
 // context. Throws std::runtime_error with the path if a recipe is missing or bad.
 std::array<Recipe, kMaterialCount> read_material_recipes();
