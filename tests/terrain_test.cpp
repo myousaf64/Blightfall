@@ -111,7 +111,8 @@ static void test_biomes() {
     params.forest = 1.0f;
     flat({0.375f, 0.624f}, Biome::grass);
 
-    // A ridge with a slope of 1 at each size, in x and in y. The foot is flat if the edge wraps.
+    // A ridge with a slope of 1 at each size, in x and in y. With a wrap, the foot at 0 is flat and
+    // the last pixel has the full slope. With a clamp, both have a slope of 0.5.
     for (const int size : {8, 64}) {
         Image across(size, 1);
         Image down(size, 1);
@@ -119,14 +120,24 @@ static void test_biomes() {
             for (int x = 0; x < size; ++x)
                 across.at(x, y, 0) = down.at(y, x, 0) =
                     0.375f + static_cast<float>(std::min(x, size - x)) / static_cast<float>(size);
-        for (const float limit : {0.9f, 1.1f}) {
+        for (const float limit : {0.4f, 0.9f, 1.1f}) {
             params.rock_slope = limit;
             const Biome side = limit < 1.0f ? Biome::rock : Biome::grass;
-            CHECK(is(biomes(across, params, 3), size / 8, 0, side));
-            CHECK(is(biomes(down, params, 3), 0, size / 8, side));
+            for (const int i : {size / 8, size - 1}) {
+                CHECK(is(biomes(across, params, 3), i, 0, side));
+                CHECK(is(biomes(down, params, 3), 0, i, side));
+            }
             CHECK(is(biomes(across, params, 3), 0, 0, Biome::grass));
+            CHECK(is(biomes(down, params, 3), 0, 0, Biome::grass));
         }
     }
+
+    // At size 2 both neighbors are the same pixel, so the slope is 0.
+    Image pair = fill(2, 0.375f);
+    pair.at(1, 0, 0) = 0.5f;
+    pair.at(0, 1, 0) = 0.5625f;
+    params.rock_slope = 0.0f;
+    for (int i = 0; i < 4; ++i) CHECK(is(biomes(pair, params, 3), i % 2, i / 2, Biome::grass));
 
     const Image height = heightmap({}, 42, 64);
     const Image out = biomes(height, {}, 42);
