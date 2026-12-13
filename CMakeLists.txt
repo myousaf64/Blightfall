@@ -64,3 +64,7 @@ add_test(NAME graph COMMAND graph_test)
 add_executable(registry_test tests/registry_test.cpp)
 target_link_libraries(registry_test PRIVATE blight_core)
 add_test(NAME registry COMMAND registry_test)
+
+add_executable(recipe_test tests/recipe_test.cpp)
+target_link_libraries(recipe_test PRIVATE blight_core)
+add_test(NAME recipe COMMAND recipe_test ${CMAKE_CURRENT_SOURCE_DIR}/recipes)
