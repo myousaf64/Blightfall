@@ -25,11 +25,13 @@ target_include_directories(blight_core SYSTEM PRIVATE third_party)
 add_executable(blightgen src/main.cpp)
 # SYSTEM: -Werror does not apply to third-party headers.
 target_include_directories(blightgen SYSTEM PRIVATE third_party)
+target_link_libraries(blightgen PRIVATE blight_core)
 
 enable_testing()
 add_executable(smoke_test tests/smoke_test.cpp)
 add_test(NAME smoke_version COMMAND smoke_test $<TARGET_FILE:blightgen> version)
 add_test(NAME smoke_usage COMMAND smoke_test $<TARGET_FILE:blightgen> usage)
+add_test(NAME smoke_render COMMAND smoke_test $<TARGET_FILE:blightgen> render)
 
 add_executable(rng_test tests/rng_test.cpp)
 target_include_directories(rng_test PRIVATE src)
