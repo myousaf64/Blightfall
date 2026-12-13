@@ -14,7 +14,6 @@ These parts exist now:
 - The recipe validation and the graph evaluation in `src/graph/`.
 - The stone, dirt, rust metal, brick wall, and blighted flesh recipes in `recipes/`.
 
-All other parts in this document are **planned**. They do not exist yet.
 The PR that adds a part also updates this section.
 
 ## Folders
@@ -106,12 +105,12 @@ The operator table is in `src/graph/registry.cpp`. All parameters are optional, 
 - `biomes` needs `deep_water`, `shallow_water`, `sand`, `rock`, and `snow` in ascending order.
 - Each noise gives 1 channel. All noises tile, except `simplex_noise`.
 
-## Operators and images (planned)
+## Operators and images
 
 - An operator is a pure function: `(inputs, params, seed) -> image`.
 - An operator has no global state and does not change its inputs.
 - An image is square and holds float values. Its size is 1 to 8192 pixels.
-- Operators use normalized coordinates, so a recipe does not depend on the image size.
+- Operators use normalized coordinates, so a recipe looks the same at each image size. The exception is erosion, which works in pixels (#45).
 
 ## Determinism rules
 
