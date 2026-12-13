@@ -18,3 +18,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Warp and normal-from-height operators. Both wrap at the edges (#15).
 - Heightmap operator from fBm with domain warp. It tiles (#21).
 - Biome map operator from height, slope, and moisture. It tiles (#39).
+- Droplet hydraulic erosion operator. It wraps at the edges (#22).

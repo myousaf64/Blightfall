@@ -7,6 +7,7 @@
 #include <initializer_list>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 static const float kNan = std::numeric_limits<float>::quiet_NaN();
 static const float kInf = std::numeric_limits<float>::infinity();
@@ -160,8 +161,113 @@ static void test_biomes() {
     CHECK(rejects(bad));
 }
 
+static double sum(const Image& image) {
+    double total = 0.0;
+    for (const float value : image.data()) total += double{value};
+    return total;
+}
+
+static void test_erode() {
+    const Image height = heightmap({}, 42, 64);
+    const Image out = erode(height, {}, 42);
+    CHECK(out.size() == 64 && out.channels() == 1);
+    CHECK(out.data() != height.data());
+    for (const float value : out.data()) CHECK(value >= 0.0f && value <= 1.0f);
+    CHECK(out.data() == erode(height, {}, 42).data());
+    CHECK(out.data() != erode(height, {}, 43).data());
+    CHECK(checksum(out) == 0xd00c8d34de182437u);
+    CHECK(tiles(out));
+
+    ErodeParams none;
+    none.density = 0.0f;
+    CHECK(erode(height, none, 42).data() == height.data());
+    CHECK(erode(fill(1, 0.3f), {}, 42).data() == fill(1, 0.3f).data());
+    for (const float value : {0.0f, 0.3f, 1.0f})
+        CHECK(erode(fill(16, value), {}, 42).data() == fill(16, value).data());
+
+    // A cone: the peak gets lower, the foot gets higher, and no material is lost.
+    Image cone(64, 1);
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 64; ++x) {
+            const float dx = static_cast<float>(x - 32);
+            const float dy = static_cast<float>(y - 32);
+            cone.at(x, y, 0) = std::max(0.1f, 0.9f - std::sqrt(dx * dx + dy * dy) / 32.0f);
+        }
+    const Image worn = erode(cone, {}, 42);
+    CHECK(worn.at(32, 32, 0) < cone.at(32, 32, 0) - 0.01f);
+    double foot = 0.0;
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 64; ++x)
+            if (cone.at(x, y, 0) == 0.1f) foot += double{worn.at(x, y, 0)} - 0.1f;
+    CHECK(foot > 0.1);
+    CHECK(std::fabs(sum(worn) - sum(cone)) < 1e-3);
+
+    // A ramp goes down to the border from each of the 4 sides. The land behind the border is flat
+    // at 0. Each run has 1 droplet, so only a droplet that wraps can carry material to the third
+    // line behind the border.
+    ErodeParams one;
+    one.radius = 0;
+    one.lifetime = 12;  // Too short to go around the tile the other way.
+    one.density = 1.0f / 256.0f;
+    for (const bool flip : {false, true}) {
+        for (const bool swap : {false, true}) {
+            const auto line = [&](Image& image, int i, int j) -> float& {
+                const int k = flip ? 31 - i : i;
+                return swap ? image.at(j, k, 0) : image.at(k, j, 0);
+            };
+            Image ramp(32, 1);
+            for (int j = 0; j < 32; ++j)
+                for (int i = 24; i < 32; ++i) line(ramp, i, j) = static_cast<float>(32 - i) / 10.0f;
+            float behind = 0.0f;
+            for (std::uint64_t seed = 0; seed < 32; ++seed) {
+                Image carried = erode(ramp, one, seed);
+                for (int j = 0; j < 32; ++j) behind += line(carried, 2, j);
+            }
+            CHECK(behind > 0.0f);
+        }
+    }
+
+    // Bad heights, and a brush that is larger than the image.
+    ErodeParams wide;
+    wide.radius = 16;
+    for (const int size : {1, 2, 3, 16}) {
+        Image dirty = heightmap({}, 42, size);
+        int i = 0;
+        for (const float value : {kNan, kInf, -kInf, 1e38f, -1e38f}) {
+            dirty.at(i % size, i / size % size, 0) = value;
+            ++i;
+        }
+        const Image clean = erode(dirty, wide, 42);
+        for (const float value : clean.data()) CHECK(value >= 0.0f && value <= 1.0f);
+    }
+    CHECK(erode(fill(1, kNan), {}, 1).at(0, 0, 0) == 0.0f);
+    CHECK(erode(fill(1, kInf), {}, 1).at(0, 0, 0) == 1.0f);
+
+    const auto rejects = [](const ErodeParams& bad) {
+        return throws([&] { return erode(Image(1, 1), bad, 1); });
+    };
+    CHECK(throws([] { return erode(Image(1, 3), {}, 1); }));
+    for (const auto field : {&ErodeParams::density, &ErodeParams::inertia, &ErodeParams::capacity,
+                             &ErodeParams::erosion, &ErodeParams::deposition,
+                             &ErodeParams::evaporation}) {
+        for (const float value : {kNan, kInf, -0.1f, 1.1f}) {
+            if (field == &ErodeParams::capacity && value == 1.1f) continue;
+            ErodeParams bad;
+            bad.*field = value;
+            CHECK(rejects(bad));
+        }
+    }
+    for (const auto& [radius, lifetime] : {std::pair{-1, 64}, {17, 64}, {3, 0}, {3, 1025}}) {
+        ErodeParams bad;
+        bad.radius = radius;
+        bad.lifetime = lifetime;
+        CHECK(rejects(bad));
+    }
+}
+
 int main() {
     test_heightmap();
     test_biomes();
+    test_erode();
     return 0;
 }

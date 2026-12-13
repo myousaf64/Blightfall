@@ -10,7 +10,7 @@ These parts exist now:
 - `blightgen --version`.
 - The RNG, the image type, and the PNG writer in `src/core/`.
 - Value, Perlin, simplex, Worley, fBm, ridged, and domain warp noise in `src/noise/`.
-- The blend, blur, color ramp, bricks, cells, warp, normal-from-height, heightmap, and biome map operators in `src/ops/`.
+- The blend, blur, color ramp, bricks, cells, warp, normal-from-height, heightmap, biome map, and erosion operators in `src/ops/`.
 
 All other parts in this document are **planned**. They do not exist yet.
 The PR that adds a part also updates this section.

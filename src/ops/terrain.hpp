@@ -51,3 +51,24 @@ struct BiomesParams {
 // Rock cover grows a little with the image size, because small images do not resolve the fine
 // octaves.
 Image biomes(const Image& height, const BiomesParams& params, std::uint64_t seed);
+
+struct ErodeParams {
+    float density = 1.0f;      // Part of the largest droplet count, 0 to 1. 0 = no change.
+    int radius = 2;            // Brush radius in pixels, 0 to 16.
+    int lifetime = 64;         // Most steps per droplet, 1 to 1024. A step is 1 pixel long.
+    float inertia = 0.6f;      // 0 to 1. 0 = straight downhill. 1 = no droplet can start.
+    float capacity = 16.0f;    // Sediment limit per unit of drop and water. Finite, 0 or more.
+    float erosion = 0.1f;      // Part of the free capacity that a step erodes, 0 to 1.
+    float deposition = 0.05f;  // Part of the excess sediment that a step drops, 0 to 1.
+    float evaporation = 0.02f; // Part of the water that a step loses, 0 to 1.
+};
+
+// Droplet hydraulic erosion of a 1-channel height. It wraps at the edges. The range is 0 to 1.
+// The input is clamped to 0 to 1 first, and NaN counts as 0. Material moves, it is not lost. The
+// one exception is sediment that has no space below height 1 where a droplet ends.
+// The largest droplet count is min(size * size / 4, 262144). At size 1 it is 0.
+// What changes with the size: the radius and the steps are pixels, so valleys are narrower and
+// shorter relative to the tile in a larger image, and their depth goes down with their width.
+// Above size 1024 the cap also makes the droplets per pixel fewer. The mean height change at size
+// 4096 is about 2% of the change at size 512.
+Image erode(const Image& height, const ErodeParams& params, std::uint64_t seed);
