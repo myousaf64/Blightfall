@@ -22,3 +22,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Biome map operator from height, slope, and moisture. It tiles (#39).
 - Droplet hydraulic erosion operator. It wraps at the edges (#22).
 - Recipe validation against an operator table, with the line, column, and node id in errors (#17).
+- Graph evaluation with a seed for each node. It releases each image after its last use (#44).

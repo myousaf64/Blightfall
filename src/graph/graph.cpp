@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <initializer_list>
 #include <stdexcept>
+#include <utility>
 
 namespace {
 
@@ -138,4 +139,67 @@ Recipe read_recipe(std::string_view text, const std::vector<Operator>& operators
         recipe.outputs[name] = index;
     }
     return recipe;
+}
+
+std::uint64_t node_seed(std::uint64_t recipe_seed, std::string_view id) {
+    // FNV-1a of the id, then the SplitMix64 finalizer. std::hash differs between platforms.
+    std::uint64_t hash = 0xcbf29ce484222325u;
+    for (const char c : id) {
+        hash = (hash ^ static_cast<unsigned char>(c)) * 0x100000001b3u;
+    }
+    hash ^= recipe_seed;
+    hash = (hash ^ (hash >> 30)) * 0xbf58476d1ce4e5b9u;
+    hash = (hash ^ (hash >> 27)) * 0x94d049bb133111ebu;
+    return hash ^ (hash >> 31);
+}
+
+std::map<std::string, ImagePtr> evaluate(const Recipe& recipe, std::uint64_t seed, int size) {
+    if (size < 1 || size > Image::kMaxSize) {
+        throw std::invalid_argument("image size must be 1 to 8192, got " + std::to_string(size));
+    }
+    const std::vector<Step>& steps = recipe.steps;
+    // The index of the last step that reads each image. An unused image goes after its own step.
+    std::vector<std::size_t> last_use(steps.size());
+    for (std::size_t i = 0; i < steps.size(); ++i) {
+        last_use[i] = i;
+        for (const std::size_t input : steps[i].inputs) {
+            last_use[input] = i;
+        }
+    }
+    for (const auto& output : recipe.outputs) {
+        last_use[output.second] = steps.size();  // No step has this index, so the image stays.
+    }
+
+    std::vector<ImagePtr> images(steps.size());
+    for (std::size_t i = 0; i < steps.size(); ++i) {
+        const Step& step = steps[i];
+        std::vector<ImagePtr> inputs;
+        for (const std::size_t input : step.inputs) {
+            inputs.push_back(images[input]);
+        }
+        try {
+            Image image = step.op.run(inputs, step.params, node_seed(seed, step.id), size);
+            if (image.size() != size) {
+                throw std::invalid_argument(quote(step.op.name) + " returned an image of size " +
+                                            std::to_string(image.size()) + ", expected " +
+                                            std::to_string(size));
+            }
+            images[i] = std::make_shared<const Image>(std::move(image));
+        } catch (const JsonError& error) {
+            throw std::runtime_error(error.what() + node_suffix(step.id));
+        } catch (const std::invalid_argument& error) {
+            throw JsonError(step.line, step.column, error.what() + node_suffix(step.id));
+        }
+        for (std::size_t j = 0; j <= i; ++j) {
+            if (last_use[j] == i) {
+                images[j].reset();
+            }
+        }
+    }
+
+    std::map<std::string, ImagePtr> result;
+    for (const auto& [name, index] : recipe.outputs) {
+        result[name] = images[index];
+    }
+    return result;
 }

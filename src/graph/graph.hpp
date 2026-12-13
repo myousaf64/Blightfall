@@ -49,3 +49,12 @@ struct Recipe {
 // Checks the whole recipe and runs no operator. Throws std::runtime_error for a bad recipe, with
 // the line, the column, and the id of the bad node.
 Recipe read_recipe(std::string_view text, const std::vector<Operator>& operators);
+
+// The seed depends only on the recipe seed and the node id, so a new node changes no other node.
+std::uint64_t node_seed(std::uint64_t recipe_seed, std::string_view id);
+
+// Runs the steps of a recipe from read_recipe in order. Returns the images by output name.
+// Releases each other image after its last use. Throws std::invalid_argument for a bad size.
+// Throws std::runtime_error with the position and the node id if an operator fails or returns an
+// image of a different size.
+std::map<std::string, ImagePtr> evaluate(const Recipe& recipe, std::uint64_t seed, int size);
