@@ -12,7 +12,7 @@ These parts exist now:
 - Value, Perlin, simplex, Worley, fBm, ridged, and domain warp noise in `src/noise/`.
 - The blend, blur, color ramp, bricks, cells, warp, normal-from-height, heightmap, biome map, and erosion operators in `src/ops/`.
 - The recipe validation and the graph evaluation in `src/graph/`.
-- The stone, dirt, rust metal, brick wall, and blighted flesh recipes in `recipes/`.
+- The stone, dirt, rust metal, brick wall, blighted flesh, and terrain recipes in `recipes/`.
 
 The PR that adds a part also updates this section.
 

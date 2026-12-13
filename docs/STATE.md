@@ -2,9 +2,9 @@
 
 The orchestrator updates this file. Maximum 30 lines. GitHub Issues are the only todo list.
 
-- **Milestone:** v0.1.0 Generator, complete
-- **Last merged PR:** #56 terrain recipe
-- **Next:** tag v0.1.0, then docs/REPORT.md, then the plan for phase 2
+- **Milestone:** v0.1.0 Generator, released
+- **Last merged PR:** #59 release 0.1.0
+- **Next:** the plan for phase 2, a small playable game
 - **Blocked:** none
 
 ## Process
