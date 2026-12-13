@@ -1,9 +1,8 @@
 // The game: blightfall [--screenshot <file>]
-#define GL_GLEXT_PROTOTYPES
 #include "core/image.hpp"
+#include "game/textures.hpp"
 
 #include <SDL.h>
-#include <SDL_opengl.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -14,6 +13,8 @@
 constexpr double kStep = 1.0 / 60.0;  // Seconds in one logic step.
 constexpr double kMaxFrame = 0.25;    // A longer frame slows the game down.
 constexpr int kShotSize = 720;
+
+using Materials = std::array<Material, kMaterialCount>;
 
 static void check_sdl(bool ok, const char* action) {
     if (!ok) {
@@ -28,21 +29,64 @@ static void check_gl(const char* action) {
     }
 }
 
-// Draws a ceiling color above a floor color.
-static void draw(int width, int height) {
+static bool quit_requested() {
+    SDL_Event event;
+    while (SDL_PollEvent(&event) != 0) {
+        if (event.type == SDL_QUIT ||
+            (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void clear(int width, int height) {
     glViewport(0, 0, width, height);
     glClearColor(0.05f, 0.06f, 0.08f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+}
+
+// Shows a bar in the window and the number of ready materials in the title.
+static void show_progress(SDL_Window* window, int ready) {
+    const std::string title = "Blightfall - loading " + std::to_string(ready) + "/" +
+                              std::to_string(kMaterialCount);
+    SDL_SetWindowTitle(window, title.c_str());
+    int width = 0;
+    int height = 0;
+    SDL_GL_GetDrawableSize(window, &width, &height);
+    clear(width, height);
     glEnable(GL_SCISSOR_TEST);
-    glScissor(0, 0, width, height / 2);
-    glClearColor(0.25f, 0.12f, 0.10f, 1.0f);
+    glScissor(width / 4, height / 2, width / 2 * (ready + 1) / (kMaterialCount + 1), height / 40);
+    glClearColor(0.60f, 0.15f, 0.12f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
     glDisable(GL_SCISSOR_TEST);
+    SDL_GL_SwapWindow(window);
+}
+
+// Copies the albedo textures to the top row and the normal maps to the row below.
+// The arena replaces this view (#65).
+static void draw(const Materials& materials, int width, int height) {
+    clear(width, height);
+    const int cell = std::min(width / kMaterialCount, height / 2);
+    GLuint source = 0;
+    glGenFramebuffers(1, &source);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, source);
+    for (int i = 0; i < 2 * kMaterialCount; ++i) {
+        const Material& material = materials[i % kMaterialCount];
+        const bool top = i < kMaterialCount;
+        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                               top ? material.albedo : material.normal, 0);
+        const int x = i % kMaterialCount * cell;
+        const int y = top ? height : height - cell;  // The first image row goes to the top.
+        glBlitFramebuffer(0, 0, kTextureSize, kTextureSize, x, y, x + cell, y - cell,
+                          GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    }
+    glDeleteFramebuffers(1, &source);
     check_gl("draw");
 }
 
 // Draws into a framebuffer object, so the window manager and the display have no effect.
-static void screenshot(const char* path) {
+static void screenshot(const Materials& materials, const char* path) {
     GLuint framebuffer = 0;
     GLuint buffers[2] = {};
     glGenFramebuffers(1, &framebuffer);
@@ -57,7 +101,8 @@ static void screenshot(const char* path) {
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         throw std::runtime_error("screenshot: the framebuffer is not complete");
     }
-    draw(kShotSize, kShotSize);
+    draw(materials, kShotSize, kShotSize);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
 
     Image image(kShotSize, 3);
     for (int y = 0; y < kShotSize; ++y) {  // OpenGL starts at the bottom row, a PNG at the top.
@@ -69,20 +114,12 @@ static void screenshot(const char* path) {
     }
 }
 
-static void play(SDL_Window* window) {
+static void play(SDL_Window* window, const Materials& materials) {
     SDL_GL_SetSwapInterval(1);  // The game also works without vsync, so a failure is not an error.
     const double frequency = static_cast<double>(SDL_GetPerformanceFrequency());
     Uint64 last = SDL_GetPerformanceCounter();
     double pending = 0.0;
-    for (;;) {
-        SDL_Event event;
-        while (SDL_PollEvent(&event) != 0) {
-            if (event.type == SDL_QUIT ||
-                (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE)) {
-                return;
-            }
-        }
-
+    while (!quit_requested()) {
         const Uint64 now = SDL_GetPerformanceCounter();
         pending += std::min(static_cast<double>(now - last) / frequency, kMaxFrame);
         last = now;
@@ -93,12 +130,13 @@ static void play(SDL_Window* window) {
         int width = 0;
         int height = 0;
         SDL_GL_GetDrawableSize(window, &width, &height);
-        draw(width, height);
+        draw(materials, width, height);
         SDL_GL_SwapWindow(window);
     }
 }
 
 static void run(const char* shot_path) {
+    const auto recipes = read_material_recipes();  // A bad recipe fails before the window opens.
     check_sdl(SDL_Init(SDL_INIT_VIDEO) == 0, "cannot start SDL");
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
@@ -111,10 +149,22 @@ static void run(const char* shot_path) {
     check_sdl(window != nullptr, "cannot open a window");
     SDL_GLContext context = SDL_GL_CreateContext(window);
     check_sdl(context != nullptr, "cannot create an OpenGL 3.3 context");
+
+    Materials materials{};
+    bool quit = false;
+    for (int id = 0; id < kMaterialCount && !quit; ++id) {
+        if (shot_path == nullptr) {
+            show_progress(window, id);
+        }
+        materials[id] = load_material(recipes[id], id);
+        check_gl("cannot load the textures");
+        quit = shot_path == nullptr && quit_requested();
+    }
+    SDL_SetWindowTitle(window, "Blightfall");
     if (shot_path != nullptr) {
-        screenshot(shot_path);
-    } else {
-        play(window);
+        screenshot(materials, shot_path);
+    } else if (!quit) {
+        play(window, materials);
     }
     SDL_GL_DeleteContext(context);
     SDL_DestroyWindow(window);
