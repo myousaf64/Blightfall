@@ -46,6 +46,9 @@ struct Recipe {
     std::map<std::string, std::size_t> outputs;  // From the output name to the index of a step.
 };
 
+// The operators that a recipe can use. docs/ARCHITECTURE.md lists the parameters and their ranges.
+const std::vector<Operator>& operators();
+
 // Checks the whole recipe and runs no operator. Throws std::runtime_error for a bad recipe, with
 // the line, the column, and the id of the bad node.
 Recipe read_recipe(std::string_view text, const std::vector<Operator>& operators);
