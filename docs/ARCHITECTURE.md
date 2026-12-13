@@ -64,15 +64,22 @@ recipe JSON -> graph -> operators -> PNG
 
 ### Recipe operators
 
-The operator table is in `src/graph/registry.cpp`. All parameters are optional.
+The operator table is in `src/graph/registry.cpp`. All parameters are optional, except `stops`.
 
 | Operator | Inputs | Parameters: default, range |
 |---|---|---|
 | `value_noise`, `perlin_noise`, `simplex_noise`, `worley_noise` | None | `scale`: 8, 1 to 1024 |
 | `fbm_noise`, `ridged_noise` | None | `scale`: 8, 1 to 1024. `octaves`: 5, 1 to 8 |
 | `warp_noise` | None | `scale`: 8, 1 to 1024. `octaves`: 5, 1 to 8. `strength`: 1, 0 to 16 |
+| `blend` | base, top, optional mask | `mode`: `mix`, or `add`, `multiply`, `screen`. `amount`: 1, 0 to 1 |
+| `blur` | image | `radius`: 0.01, 0 to 1 |
+| `color_ramp` | 1-channel image | `stops`: required, 2 to 256 arrays `[position, r, g, b]`. Each number is 0 to 1 |
+| `bricks` | None | `columns`: 4, 1 to 1024. `rows`: 8, 1 to 1024. `mortar`: 0.01, `row_offset`: 0.5, `bevel`: 0.01, `variation`: 0.2, each 0 to 1 |
+| `cells` | None | `mode`: `distance`, or `border`, `value`. `count`: 8, 1 to 1024 |
+| `warp` | image, x offset, y offset | `amount`: 0.1, -10 to 10 |
+| `normal` | 1-channel height | `strength`: 0.1, -10 to 10 |
 
-- `scale` is the number of noise cells per tile side. `scale` and `octaves` are whole numbers.
+- `scale` is the number of noise cells per tile side. `scale`, `octaves`, `columns`, `rows`, and `count` are whole numbers.
 - Each noise gives 1 channel. All noises tile, except `simplex_noise`.
 
 ## Operators and images (planned)

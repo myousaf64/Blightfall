@@ -24,3 +24,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Recipe validation against an operator table, with the line, column, and node id in errors (#17).
 - Graph evaluation with a seed for each node. It releases each image after its last use (#44).
 - Operator table with the 7 noises for recipes (#18).
+- The 7 texture operators in the operator table (#18).
