@@ -7,7 +7,7 @@
 These parts exist now:
 
 - The CMake build, the smoke tests, and the workflows.
-- `blightgen --version`.
+- The command line in `src/main.cpp`.
 - The RNG, the image type, the PNG writer, and the JSON parser in `src/core/`.
 - Value, Perlin, simplex, Worley, fBm, ridged, and domain warp noise in `src/noise/`.
 - The blend, blur, color ramp, bricks, cells, warp, normal-from-height, heightmap, biome map, and erosion operators in `src/ops/`.
@@ -20,7 +20,7 @@ The PR that adds a part also updates this section.
 
 | Folder | Job | Status |
 |---|---|---|
-| `src/main.cpp` | Command line | Only `--version` exists |
+| `src/main.cpp` | Command line | Exists |
 | `src/core/` | Image type, RNG, PNG output, JSON parser | Exists |
 | `src/noise/` | Noise functions | Exists |
 | `src/ops/` | Operators | Exists |
@@ -28,9 +28,28 @@ The PR that adds a part also updates this section.
 | `recipes/` | JSON recipes | Planned |
 | `tests/` | Tests that `ctest` runs | Smoke, RNG, image, JSON, noise, operator, and graph tests exist |
 | `third_party/` | Vendored headers | `stb_image_write.h` exists |
-| `out/` | PNG output. Git ignores this folder | Planned |
+| `out/` | PNG output. The tool creates it, and Git ignores it | Exists |
 
-## Data flow (planned)
+## Usage
+
+```sh
+blightgen <recipe.json> <seed> <size>
+blightgen --version
+```
+
+- `seed` is a whole number from 0 to 18446744073709551615. `size` is a whole number from 1 to 8192.
+- The tool writes the PNG files to `out/` in the current folder. It prints each path on one line.
+- `<recipe>` in a file name is the recipe file name without its folder and its extension.
+- The tool writes no file if the recipe has an error.
+- Each error goes to stderr.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Success |
+| 1 | Recipe error or I/O error |
+| 2 | Usage error: wrong argument count, bad seed, or bad size |
+
+## Data flow
 
 ```
 recipe JSON -> graph -> operators -> PNG
