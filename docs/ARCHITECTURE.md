@@ -110,7 +110,7 @@ The operator table is in `src/graph/registry.cpp`. All parameters are optional, 
 - An operator is a pure function: `(inputs, params, seed) -> image`.
 - An operator has no global state and does not change its inputs.
 - An image is square and holds float values. Its size is 1 to 8192 pixels.
-- Operators use normalized coordinates, so a recipe does not depend on the image size.
+- Operators use normalized coordinates, so a recipe looks the same at each image size. The exception is erosion, which works in pixels (#45).
 
 ## Determinism rules
 
