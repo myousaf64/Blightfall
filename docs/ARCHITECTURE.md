@@ -26,7 +26,7 @@ The PR that adds a part also updates this section.
 | `src/noise/` | Noise functions | Exists |
 | `src/ops/` | Operators | Exists |
 | `src/graph/` | Recipe validation and graph evaluation | Exists |
-| `recipes/` | JSON recipes. Each one has the outputs `albedo` and `normal` | 5 recipes exist |
+| `recipes/` | JSON recipes. A material has the outputs `albedo` and `normal`. The terrain has `height`, `biome`, and `normal` | 6 recipes exist |
 | `tests/` | Tests that `ctest` runs | Smoke, RNG, image, JSON, noise, operator, graph, and recipe tests exist |
 | `third_party/` | Vendored headers | `stb_image_write.h` exists |
 | `out/` | PNG output. The tool creates it, and Git ignores it | Exists |
@@ -98,8 +98,12 @@ The operator table is in `src/graph/registry.cpp`. All parameters are optional, 
 | `cells` | None | `mode`: `distance`, or `border`, `value`. `count`: 8, 1 to 1024 |
 | `warp` | image, x offset, y offset | `amount`: 0.1, -10 to 10 |
 | `normal` | 1-channel height | `strength`: 0.1, -10 to 10 |
+| `heightmap` | None | `scale`: 4, 1 to 1024. `octaves`: 6, 1 to 8. `warp`: 0.5, 0 to 16 |
+| `erode` | 1-channel height | `density`: 1, 0 to 1. `radius`: 2, 0 to 16. `lifetime`: 64, 1 to 1024. `inertia`: 0.6, 0 to 1. `capacity`: 16, 0 to 1024. `erosion`: 0.1, `deposition`: 0.05, `evaporation`: 0.02, each 0 to 1 |
+| `biomes` | 1-channel height | `deep_water`: 0.4, `shallow_water`: 0.46, `sand`: 0.48, `rock`: 0.6, `snow`: 0.65, `forest`: 0.5, each 0 to 1. `rock_slope`: 6, 0 to 1024. `moisture_scale`: 6, 1 to 1024 |
 
-- `scale` is the number of noise cells per tile side. `scale`, `octaves`, `columns`, `rows`, and `count` are whole numbers.
+- `scale` is the number of noise cells per tile side. `scale`, `octaves`, `columns`, `rows`, `count`, `radius` of `erode`, `lifetime`, and `moisture_scale` are whole numbers.
+- `biomes` needs `deep_water`, `shallow_water`, `sand`, `rock`, and `snow` in ascending order.
 - Each noise gives 1 channel. All noises tile, except `simplex_noise`.
 
 ## Operators and images (planned)

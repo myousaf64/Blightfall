@@ -1,6 +1,7 @@
 #include "graph/graph.hpp"
 #include "noise/noise.hpp"
 #include "ops/ops.hpp"
+#include "ops/terrain.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -179,6 +180,40 @@ Image run_normal(const std::vector<ImagePtr>& in, const Json& json, std::uint64_
     return normal_from_height(*in[0], params);
 }
 
+Image run_heightmap(const std::vector<ImagePtr>&, const Json& json, std::uint64_t seed, int size) {
+    HeightmapParams params;
+    params.scale = read_int(json, "scale", 1, 1024, params.scale);
+    params.octaves = read_int(json, "octaves", 1, 8, params.octaves);  // As in run_noise.
+    params.warp = read_float(json, "warp", 0, 16, params.warp);
+    return heightmap(params, seed, size);
+}
+
+Image run_erode(const std::vector<ImagePtr>& in, const Json& json, std::uint64_t seed, int) {
+    ErodeParams params;
+    params.density = read_float(json, "density", 0, 1, params.density);
+    params.radius = read_int(json, "radius", 0, 16, params.radius);
+    params.lifetime = read_int(json, "lifetime", 1, 1024, params.lifetime);
+    params.inertia = read_float(json, "inertia", 0, 1, params.inertia);
+    params.capacity = read_float(json, "capacity", 0, 1024, params.capacity);
+    params.erosion = read_float(json, "erosion", 0, 1, params.erosion);
+    params.deposition = read_float(json, "deposition", 0, 1, params.deposition);
+    params.evaporation = read_float(json, "evaporation", 0, 1, params.evaporation);
+    return erode(*in[0], params, seed);
+}
+
+Image run_biomes(const std::vector<ImagePtr>& in, const Json& json, std::uint64_t seed, int) {
+    BiomesParams params;
+    params.deep_water = read_float(json, "deep_water", 0, 1, params.deep_water);
+    params.shallow_water = read_float(json, "shallow_water", 0, 1, params.shallow_water);
+    params.sand = read_float(json, "sand", 0, 1, params.sand);
+    params.rock = read_float(json, "rock", 0, 1, params.rock);
+    params.snow = read_float(json, "snow", 0, 1, params.snow);
+    params.rock_slope = read_float(json, "rock_slope", 0, 1024, params.rock_slope);
+    params.forest = read_float(json, "forest", 0, 1, params.forest);
+    params.moisture_scale = read_int(json, "moisture_scale", 1, 1024, params.moisture_scale);
+    return biomes(*in[0], params, seed);  // Rejects height limits that are not in order.
+}
+
 }  // namespace
 
 const std::vector<Operator>& operators() {
@@ -206,6 +241,19 @@ const std::vector<Operator>& operators() {
         {"cells", 0, 0, {mode, {"count", ParamType::number}}, run_cells},
         {"warp", 3, 3, {amount}, run_warp},
         {"normal", 1, 1, {strength}, run_normal},
+        {"heightmap", 0, 0, {scale, octaves, {"warp", ParamType::number}}, run_heightmap},
+        {"erode", 1, 1,
+         {{"density", ParamType::number}, {"radius", ParamType::number},
+          {"lifetime", ParamType::number}, {"inertia", ParamType::number},
+          {"capacity", ParamType::number}, {"erosion", ParamType::number},
+          {"deposition", ParamType::number}, {"evaporation", ParamType::number}},
+         run_erode},
+        {"biomes", 1, 1,
+         {{"deep_water", ParamType::number}, {"shallow_water", ParamType::number},
+          {"sand", ParamType::number}, {"rock", ParamType::number},
+          {"snow", ParamType::number}, {"rock_slope", ParamType::number},
+          {"forest", ParamType::number}, {"moisture_scale", ParamType::number}},
+         run_biomes},
     };
     return table;
 }

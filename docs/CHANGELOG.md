@@ -29,3 +29,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Recipes for stone and dirt. A test renders each recipe, and CI fails if a recipe gives no PNG (#19).
 - Recipes for rust metal, brick wall, and blighted flesh (#20).
 - Golden test. It compares the SHA-256 of each recipe PNG with `tests/golden.sha256` (#8).
+- Heightmap, erosion, and biome map in the operator table, and the terrain recipe (#23).

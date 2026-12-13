@@ -35,7 +35,9 @@ void test_recipe(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
     const std::string text{std::istreambuf_iterator<char>(file), {}};
     const Recipe recipe = read_recipe(text, operators());
-    CHECK(recipe.outputs.count("albedo") == 1 && recipe.outputs.count("normal") == 1);
+    // Each recipe has a color output and a normal map. The color of a terrain is the biome map.
+    CHECK(recipe.outputs.count("albedo") + recipe.outputs.count("biome") == 1);
+    CHECK(recipe.outputs.count("normal") == 1);
     evaluate(recipe, 42, 1);
 
     const auto small = evaluate(recipe, 42, 64);
@@ -46,13 +48,13 @@ void test_recipe(const std::filesystem::path& path) {
 
     // At size 64 the fine detail can hide a seam.
     const auto images = evaluate(recipe, 42, 256);
-    for (const auto& [name, image] : images) {
-        CHECK(tiles(*image, true));
-        CHECK(tiles(*image, false));
-    }
-    for (const char* name : {"albedo", "normal"}) {
-        const Image& image = *images.at(name);
-        CHECK(image.channels() == 3);
+    for (const auto& [name, output] : images) {
+        std::printf("  %s\n", name.c_str());
+        std::fflush(stdout);
+        const Image& image = *output;
+        CHECK(tiles(image, true));
+        CHECK(tiles(image, false));
+        CHECK(image.channels() == (name == "height" ? 1 : 3));
         bool constant = true;
         for (int y = 0; y < image.size(); ++y) {
             for (int x = 0; x < image.size(); ++x) {
