@@ -58,11 +58,17 @@ void check_param(const Operator& op, const std::string& name, const Json& value)
     if (param == op.params.end()) {
         fail(value, "unknown parameter " + quote(name));
     }
+    const auto check = [&](bool ok, const char* expected) {
+        if (!ok) {
+            fail(value, quote(name) + " must be " + expected);
+        }
+    };
+    const Json::Data& data = value.data;
     switch (param->type) {
-        case ParamType::boolean: value.as_bool(); break;
-        case ParamType::number: value.as_number(); break;
-        case ParamType::string: value.as_string(); break;
-        case ParamType::array: value.as_array(); break;
+        case ParamType::boolean: check(std::holds_alternative<bool>(data), "a boolean"); break;
+        case ParamType::number: check(std::holds_alternative<double>(data), "a number"); break;
+        case ParamType::string: check(std::holds_alternative<std::string>(data), "a string"); break;
+        case ParamType::array: check(std::holds_alternative<Json::Array>(data), "an array"); break;
     }
 }
 
