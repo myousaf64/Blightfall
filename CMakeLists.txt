@@ -17,8 +17,8 @@ if(BLIGHT_SANITIZE)
   add_link_options(-fsanitize=address,undefined)
 endif()
 
-add_library(blight_core STATIC src/core/image.cpp src/noise/noise.cpp src/ops/ops.cpp
-            src/ops/patterns.cpp src/ops/terrain.cpp)
+add_library(blight_core STATIC src/core/image.cpp src/core/json.cpp src/noise/noise.cpp
+            src/ops/ops.cpp src/ops/patterns.cpp src/ops/terrain.cpp)
 target_include_directories(blight_core PUBLIC src)
 target_include_directories(blight_core SYSTEM PRIVATE third_party)
 
@@ -38,6 +38,10 @@ add_test(NAME rng COMMAND rng_test)
 add_executable(image_test tests/image_test.cpp)
 target_link_libraries(image_test PRIVATE blight_core)
 add_test(NAME image COMMAND image_test ${CMAKE_CURRENT_BINARY_DIR})
+
+add_executable(json_test tests/json_test.cpp)
+target_link_libraries(json_test PRIVATE blight_core)
+add_test(NAME json COMMAND json_test)
 
 add_executable(noise_test tests/noise_test.cpp)
 target_link_libraries(noise_test PRIVATE blight_core)
