@@ -1,0 +1,21 @@
+{
+  "nodes": [
+    {"id": "clumps", "op": "warp_noise", "params": {"scale": 6, "octaves": 6, "strength": 1.5}},
+    {"id": "crumbs", "op": "worley_noise", "params": {"scale": 40}},
+    {"id": "offset_x", "op": "fbm_noise", "params": {"scale": 20, "octaves": 4}},
+    {"id": "offset_y", "op": "fbm_noise", "params": {"scale": 20, "octaves": 4}},
+    {"id": "bent_crumbs", "op": "warp", "in": ["crumbs", "offset_x", "offset_y"], "params": {"amount": 0.08}},
+    {"id": "rough", "op": "blend", "in": ["clumps", "offset_x"], "params": {"amount": 0.4}},
+    {"id": "soil_depth", "op": "blend", "in": ["rough", "bent_crumbs"], "params": {"amount": 0.25}},
+    {"id": "soil", "op": "color_ramp", "in": ["soil_depth"], "params": {"stops": [[0.25, 0.52, 0.39, 0.27], [0.45, 0.33, 0.22, 0.14], [0.65, 0.13, 0.08, 0.05]]}},
+    {"id": "points", "op": "worley_noise", "params": {"scale": 10}},
+    {"id": "pebbles", "op": "warp", "in": ["points", "offset_x", "offset_y"], "params": {"amount": 0.05}},
+    {"id": "scatter", "op": "blend", "in": ["pebbles", "clumps"], "params": {"mode": "screen", "amount": 0.45}},
+    {"id": "stones", "op": "color_ramp", "in": ["scatter"], "params": {"stops": [[0.2, 0.4, 0.41, 0.42], [0.35, 0.2, 0.2, 0.2], [0.37, 0, 0, 0]]}},
+    {"id": "albedo", "op": "blend", "in": ["soil", "stones"], "params": {"mode": "screen"}},
+    {"id": "steep", "op": "blend", "in": ["scatter", "scatter"], "params": {"mode": "screen"}},
+    {"id": "depth", "op": "blend", "in": ["soil_depth", "steep"], "params": {"mode": "multiply"}},
+    {"id": "normal", "op": "normal", "in": ["depth"], "params": {"strength": -0.07}}
+  ],
+  "outputs": {"albedo": "albedo", "normal": "normal"}
+}
