@@ -1,6 +1,8 @@
 #include "graph/graph.hpp"
 #include "noise/noise.hpp"
+#include "ops/ops.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace {
@@ -22,18 +24,37 @@ int read_int(const Json& params, const std::string& name, int low, int high, int
     return static_cast<int>(value);
 }
 
-float read_float(const Json& params, const std::string& name, int low, int high, float fallback) {
-    const Json* json = params.find(name);
-    if (json == nullptr) {
-        return fallback;
-    }
-    const double value = json->as_number();
-    if (!(value >= low && value <= high)) {
-        throw JsonError(json->line, json->column,
+float to_float(const Json& json, const std::string& name, int low, int high) {
+    const double* value = std::get_if<double>(&json.data);
+    if (value == nullptr || !(*value >= low && *value <= high)) {
+        throw JsonError(json.line, json.column,
                         "\"" + name + "\" must be a number from " + std::to_string(low) + " to " +
                             std::to_string(high));
     }
-    return static_cast<float>(value);
+    return static_cast<float>(*value);
+}
+
+float read_float(const Json& params, const std::string& name, int low, int high, float fallback) {
+    const Json* json = params.find(name);
+    return json == nullptr ? fallback : to_float(*json, name, low, high);
+}
+
+// The names are in the order of the enum.
+template <typename Enum>
+Enum read_mode(const Json& params, const std::vector<std::string>& names, Enum fallback) {
+    const Json* json = params.find("mode");
+    if (json == nullptr) {
+        return fallback;
+    }
+    const auto name = std::find(names.begin(), names.end(), json->as_string());
+    if (name == names.end()) {
+        std::string list;
+        for (const std::string& known : names) {
+            list += (list.empty() ? "" : ", ") + known;
+        }
+        throw JsonError(json->line, json->column, "\"mode\" must be one of: " + list);
+    }
+    return static_cast<Enum>(name - names.begin());
 }
 
 struct NoiseParams {
@@ -94,11 +115,77 @@ float domain_warp(float x, float y, std::uint64_t seed, const NoiseParams& p) {
     return warp_noise(x, y, seed, period(p), p.octaves, p.strength);
 }
 
+Image run_blend(const std::vector<ImagePtr>& in, const Json& json, std::uint64_t, int) {
+    BlendParams params;
+    params.mode = read_mode(json, {"mix", "add", "multiply", "screen"}, params.mode);
+    params.amount = read_float(json, "amount", 0, 1, params.amount);
+    return blend(*in[0], *in[1], params, in.size() > 2 ? in[2].get() : nullptr);
+}
+
+Image run_blur(const std::vector<ImagePtr>& in, const Json& json, std::uint64_t, int) {
+    BlurParams params;
+    params.radius = read_float(json, "radius", 0, 1, params.radius);
+    return blur(*in[0], params);
+}
+
+Image run_color_ramp(const std::vector<ImagePtr>& in, const Json& json, std::uint64_t, int) {
+    ColorRampParams params;
+    if (const Json* stops = json.find("stops")) {
+        if (stops->as_array().size() > 256) {
+            throw JsonError(stops->line, stops->column, "\"stops\" must have 2 to 256 entries");
+        }
+        for (const Json& stop : stops->as_array()) {
+            const Json::Array* values = std::get_if<Json::Array>(&stop.data);
+            if (values == nullptr || values->size() != 4) {
+                throw JsonError(stop.line, stop.column,
+                                "each entry of \"stops\" must be [position, r, g, b]");
+            }
+            const auto number = [&](std::size_t i) {
+                return to_float((*values)[i], "stops", 0, 1);
+            };
+            params.stops.push_back({number(0), {number(1), number(2), number(3)}});
+        }
+    }
+    return color_ramp(*in[0], params);  // Rejects fewer than 2 stops.
+}
+
+Image run_bricks(const std::vector<ImagePtr>&, const Json& json, std::uint64_t seed, int size) {
+    BricksParams params;
+    params.columns = read_int(json, "columns", 1, 1024, params.columns);
+    params.rows = read_int(json, "rows", 1, 1024, params.rows);
+    params.mortar = read_float(json, "mortar", 0, 1, params.mortar);
+    params.row_offset = read_float(json, "row_offset", 0, 1, params.row_offset);
+    params.bevel = read_float(json, "bevel", 0, 1, params.bevel);
+    params.variation = read_float(json, "variation", 0, 1, params.variation);
+    return bricks(params, seed, size);
+}
+
+Image run_cells(const std::vector<ImagePtr>&, const Json& json, std::uint64_t seed, int size) {
+    CellsParams params;
+    params.mode = read_mode(json, {"distance", "border", "value"}, params.mode);
+    params.count = read_int(json, "count", 1, 1024, params.count);
+    return cells(params, seed, size);
+}
+
+Image run_warp(const std::vector<ImagePtr>& in, const Json& json, std::uint64_t, int) {
+    WarpParams params;
+    params.amount = read_float(json, "amount", -10, 10, params.amount);
+    return warp(*in[0], *in[1], *in[2], params);
+}
+
+Image run_normal(const std::vector<ImagePtr>& in, const Json& json, std::uint64_t, int) {
+    NormalParams params;
+    params.strength = read_float(json, "strength", -10, 10, params.strength);
+    return normal_from_height(*in[0], params);
+}
+
 }  // namespace
 
 const std::vector<Operator>& operators() {
     const Param scale{"scale", ParamType::number};
     const Param octaves{"octaves", ParamType::number};
+    const Param mode{"mode", ParamType::string};
+    const Param amount{"amount", ParamType::number};
     const Param strength{"strength", ParamType::number};
     static const std::vector<Operator> table = {
         {"value_noise", 0, 0, {scale}, run_noise<value>},
@@ -108,6 +195,17 @@ const std::vector<Operator>& operators() {
         {"fbm_noise", 0, 0, {scale, octaves}, run_noise<fbm>},
         {"ridged_noise", 0, 0, {scale, octaves}, run_noise<ridged>},
         {"warp_noise", 0, 0, {scale, octaves, strength}, run_noise<domain_warp>},
+        {"blend", 2, 3, {mode, amount}, run_blend},
+        {"blur", 1, 1, {{"radius", ParamType::number}}, run_blur},
+        {"color_ramp", 1, 1, {{"stops", ParamType::array}}, run_color_ramp},
+        {"bricks", 0, 0,
+         {{"columns", ParamType::number}, {"rows", ParamType::number},
+          {"mortar", ParamType::number}, {"row_offset", ParamType::number},
+          {"bevel", ParamType::number}, {"variation", ParamType::number}},
+         run_bricks},
+        {"cells", 0, 0, {mode, {"count", ParamType::number}}, run_cells},
+        {"warp", 3, 3, {amount}, run_warp},
+        {"normal", 1, 1, {strength}, run_normal},
     };
     return table;
 }

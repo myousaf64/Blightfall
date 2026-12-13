@@ -1,6 +1,7 @@
 #include "check.hpp"
 #include "graph/graph.hpp"
 #include "noise/noise.hpp"
+#include "ops/ops.hpp"
 
 #include <cstring>
 #include <set>
@@ -21,9 +22,11 @@ std::map<std::string, ImagePtr> run(const std::vector<std::string>& nodes, int s
     return evaluate(read_recipe(recipe, operators()), 42, size);
 }
 
-std::string error_of(const std::string& node) {
+// first: an optional node on line 1. It moves the tested node to line 2.
+std::string error_of(const std::string& node, const std::string& first = "") {
     try {
-        run({node}, 4);
+        run(first.empty() ? std::vector<std::string>{node} : std::vector<std::string>{first, node},
+            4);
     } catch (const std::runtime_error& error) {
         return error.what();
     }
@@ -52,6 +55,35 @@ const std::vector<std::string> kNoises = {
     R"(warp_noise","params":{"scale":4,"octaves":3,"strength":0.5})",
 };
 
+// The default parameters and other parameters. color_ramp has no default stops.
+const std::string kStops = R"("stops":[[0,0,0.5,1],[0.5,1,0.25,0],[1,0,0,0.75]])";
+const std::vector<std::string> kDefaults = {
+    R"(blend","in":["value_noise","fbm_noise"])",
+    R"(blur","in":["value_noise"])",
+    R"(color_ramp","in":["value_noise"],"params":{)" + kStops + "}",
+    R"(bricks")",
+    R"(cells")",
+    R"(warp","in":["value_noise","fbm_noise","worley_noise"])",
+    R"(normal","in":["value_noise"])",
+};
+const std::vector<std::string> kOthers = {
+    R"(blend","in":["value_noise","fbm_noise","worley_noise"],)"
+    R"("params":{"mode":"screen","amount":0.75})",
+    R"(blur","in":["value_noise"],"params":{"radius":0.125})",
+    R"(color_ramp","in":["fbm_noise"],"params":{)" + kStops + "}",
+    R"(bricks","params":{"columns":3,"rows":4,"mortar":0.125,"row_offset":0.25,)"
+    R"("bevel":0.0625,"variation":0.5})",
+    R"(cells","params":{"mode":"border","count":3})",
+    R"(warp","in":["value_noise","fbm_noise","worley_noise"],"params":{"amount":-0.5})",
+    R"(normal","in":["value_noise"],"params":{"strength":-0.5})",
+};
+
+std::vector<std::string> with_noises(const std::vector<std::string>& nodes) {
+    std::vector<std::string> all = kNoises;
+    all.insert(all.end(), nodes.begin(), nodes.end());
+    return all;
+}
+
 void test_table() {
     std::set<std::string> names;
     for (const Operator& op : operators()) {
@@ -59,7 +91,7 @@ void test_table() {
         std::set<std::string> params;
         for (const Param& param : op.params) CHECK(params.insert(param.name).second);
     }
-    CHECK(names.size() == kNoises.size());
+    CHECK(names.size() == with_noises(kDefaults).size());
 }
 
 void test_noises() {
@@ -92,6 +124,87 @@ void test_noises() {
     }
 }
 
+void test_operators() {
+    for (const int size : {1, 16}) {
+        const auto images = run(with_noises(kDefaults), size);
+        const auto others = run(with_noises(kOthers), size);
+        const Image& value = *images.at("value_noise");
+        const Image& fbm = *images.at("fbm_noise");
+        const Image& worley = *images.at("worley_noise");
+        const auto same = [](const ImagePtr& image, const Image& expected) {
+            return image->channels() == expected.channels() && image->data() == expected.data();
+        };
+        const std::uint64_t bricks_seed = node_seed(42, "bricks");
+        const std::uint64_t cells_seed = node_seed(42, "cells");
+        const ColorRampParams ramp{{{0.0f, {0.0f, 0.5f, 1.0f}},
+                                    {0.5f, {1.0f, 0.25f, 0.0f}},
+                                    {1.0f, {0.0f, 0.0f, 0.75f}}}};
+        CHECK(same(images.at("blend"), blend(value, fbm, {})));
+        CHECK(same(images.at("blur"), blur(value, {})));
+        CHECK(same(images.at("color_ramp"), color_ramp(value, ramp)));
+        CHECK(same(images.at("bricks"), bricks({}, bricks_seed, size)));
+        CHECK(same(images.at("cells"), cells({}, cells_seed, size)));
+        CHECK(same(images.at("warp"), warp(value, fbm, worley, {})));
+        CHECK(same(images.at("normal"), normal_from_height(value, {})));
+
+        CHECK(same(others.at("blend"), blend(value, fbm, {BlendMode::screen, 0.75f}, &worley)));
+        CHECK(same(others.at("blur"), blur(value, {0.125f})));
+        CHECK(same(others.at("color_ramp"), color_ramp(fbm, ramp)));
+        CHECK(same(others.at("bricks"),
+                   bricks({3, 4, 0.125f, 0.25f, 0.0625f, 0.5f}, bricks_seed, size)));
+        CHECK(same(others.at("cells"), cells({CellsMode::border, 3}, cells_seed, size)));
+        CHECK(same(others.at("warp"), warp(value, fbm, worley, {-0.5f})));
+        CHECK(same(others.at("normal"), normal_from_height(value, {-0.5f})));
+        if (size == 16) CHECK(checksum(others) == 0xc69d26a884cc3612u);
+    }
+
+    const auto with_mode = [](const std::string& node, const std::string& mode) {
+        const std::string op = node.substr(0, node.find('"'));
+        return run(with_noises({node + R"(,"params":{"mode":")" + mode + "\"}"}), 4).at(op)->data();
+    };
+    const auto noises = run(kNoises, 4);
+    const std::vector<std::string> blends = {"mix", "add", "multiply", "screen"};
+    for (std::size_t i = 0; i < blends.size(); ++i) {
+        CHECK(with_mode(kDefaults[0], blends[i]) ==
+              blend(*noises.at("value_noise"), *noises.at("fbm_noise"),
+                    {static_cast<BlendMode>(i), 1.0f}).data());
+    }
+    CHECK(with_mode(R"(cells")", "distance") == cells({}, node_seed(42, "cells"), 4).data());
+    CHECK(with_mode(R"(cells")", "value") ==
+          cells({CellsMode::value, 8}, node_seed(42, "cells"), 4).data());
+}
+
+void test_operator_errors() {
+    const auto ramp = [](const std::string& stops) {
+        const std::string error = error_of(
+            R"(color_ramp","in":["value_noise"],"params":{"stops":)" + stops + "}",
+            R"(value_noise")");
+        return error.substr(0, error.find(" (node"));
+    };
+    const std::string shape = "each entry of \"stops\" must be [position, r, g, b]";
+    const std::string range = "\"stops\" must be a number from 0 to 1";
+    CHECK(ramp("[]") == "line 2, column 1: color_ramp: needs 2 or more stops");
+    CHECK(ramp("[7]") == "line 2, column 78: " + shape);
+    CHECK(ramp("[[0,0,0]]") == "line 2, column 78: " + shape);
+    CHECK(ramp("[[0,0,0,0,0]]") == "line 2, column 78: " + shape);
+    CHECK(ramp("[[0,0,0,\"1\"]]") == "line 2, column 85: " + range);
+    CHECK(ramp("[[0,1e300,0,0]]") == "line 2, column 81: " + range);
+    CHECK(ramp("[[1,0,0,0],[0,0,0,0]]") ==
+          "line 2, column 1: color_ramp: stops must be in ascending order");
+    std::string many = "[0,0,0,0]";
+    for (int i = 1; i < 256; ++i) many += ",[1,0,0,0]";
+    CHECK(ramp("[" + many + "]") == "no error");
+    CHECK(ramp("[" + many + ",[1,0,0,0]]") ==
+          "line 2, column 77: \"stops\" must have 2 to 256 entries");
+
+    CHECK(error_of(R"(cells","params":{"mode":"Border"})") ==
+          "line 1, column 55: \"mode\" must be one of: distance, border, value (node \"cells\")");
+    CHECK(error_of(R"(cells","params":{"count":1.5})") ==
+          "line 1, column 56: \"count\" must be a whole number from 1 to 1024 (node \"cells\")");
+    CHECK(error_of(R"(bricks","params":{"rows":3})") ==
+          "line 1, column 11: bricks: rows must be even if row_offset is not 0 (node \"bricks\")");
+}
+
 void test_noise_errors() {
     const std::string node = " (node \"fbm_noise\")";
     for (const char* bad : {"0", "-1", "2.5", "1025", "1e300", "-1e300"}) {
@@ -117,5 +230,7 @@ void test_noise_errors() {
 int main() {
     test_table();
     test_noises();
+    test_operators();
     test_noise_errors();
+    test_operator_errors();
 }
