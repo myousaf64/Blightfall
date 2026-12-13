@@ -17,7 +17,7 @@ jobs:
       TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v7
-      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev xvfb
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build --parallel
       - run: ctest --test-dir build --output-on-failure --no-tests=error
@@ -32,12 +32,24 @@ jobs:
       - name: Package
         shell: bash
         run: |
+          shopt -s nullglob
           name="blightgen-$TAG-linux-x86_64"
           mkdir "$name"
-          cp -r build/blightgen recipes "$name/"
+          cp -r build/blightgen build/blightfall recipes README.md LICENSE* "$name/"
           tar -czf "$name.tar.gz" "$name"
+      - name: Check the game from the unpacked archive
+        shell: bash
+        run: |
+          name="blightgen-$TAG-linux-x86_64"
+          mkdir unpacked
+          tar -xzf "$name.tar.gz" -C unpacked
+          cd "unpacked/$name"
+          xvfb-run -a ./blightfall --screenshot "$RUNNER_TEMP/shot.png"
+          test -s "$RUNNER_TEMP/shot.png"
       - name: Create the GitHub Release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "$TAG" "blightgen-$TAG-linux-x86_64.tar.gz" --verify-tag --title "$TAG" --generate-notes
+        run: |
+          notes="The game needs SDL2: \`sudo apt install libsdl2-2.0-0\`. Start \`./blightfall\` from the unpacked folder."
+          gh release create "$TAG" "blightgen-$TAG-linux-x86_64.tar.gz" --verify-tag --title "$TAG" --notes "$notes" --generate-notes

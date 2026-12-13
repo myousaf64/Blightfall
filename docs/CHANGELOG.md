@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Game window `blightfall` with SDL2, OpenGL 3.3, a 60 Hz logic step, and `--screenshot` (#63).
+- The release archive holds the game `blightfall`. The release workflow checks a screenshot from the archive (#69).
 
 ## [0.1.0] - 2026-12-13
 

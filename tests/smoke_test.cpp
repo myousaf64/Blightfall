@@ -126,7 +126,7 @@ int main(int argc, char** argv) {
     if (mode == "version") {
         const Result r = run(exe + " --version");
         CHECK(r.exit_code == 0);
-        CHECK(r.output == "blightgen 0.1.0\n");
+        CHECK(r.output == "blightgen 0.2.0\n");
         return 0;
     }
 
