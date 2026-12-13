@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Game window `blightfall` with SDL2, OpenGL 3.3, a 60 Hz logic step, and `--screenshot` (#63).
 - The release archive holds the game `blightfall`. The release workflow checks a screenshot from the archive (#69).
+- Game textures from 4 recipes at start-up, with a loading bar (#64).
+- Arena grid map, player movement, and wall collision in the game logic (#65, #66).
+- Arena view with normal maps, a player lamp and fog, and mouse and keyboard control (#65, #66).
+- Gun, nests, creatures that find a path to the player, win, and loss in the game logic (#67, #68).
 
 ## [0.1.0] - 2026-12-13
 

@@ -25,6 +25,7 @@ The PR that adds a part also updates this section.
 | `src/noise/` | Noise functions | Exists |
 | `src/ops/` | Operators | Exists |
 | `src/graph/` | Recipe validation and graph evaluation | Exists |
+| `src/game/world.*` | Game logic without SDL or OpenGL: arena map, movement, collision, combat, creatures, win, and loss | Exists |
 | `recipes/` | JSON recipes. A material has the outputs `albedo` and `normal`. The terrain has `height`, `biome`, and `normal` | 6 recipes exist |
 | `tests/` | Tests that `ctest` runs | Smoke, RNG, image, JSON, noise, operator, graph, and recipe tests exist |
 | `third_party/` | Vendored headers | `stb_image_write.h` exists |

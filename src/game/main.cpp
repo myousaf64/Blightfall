@@ -1,9 +1,8 @@
 // The game: blightfall [--screenshot <file>]
-#define GL_GLEXT_PROTOTYPES
 #include "core/image.hpp"
+#include "game/render.hpp"
 
 #include <SDL.h>
-#include <SDL_opengl.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -14,6 +13,7 @@
 constexpr double kStep = 1.0 / 60.0;  // Seconds in one logic step.
 constexpr double kMaxFrame = 0.25;    // A longer frame slows the game down.
 constexpr int kShotSize = 720;
+constexpr float kMouseTurn = 0.0022f;  // Radians for one mouse count.
 
 static void check_sdl(bool ok, const char* action) {
     if (!ok) {
@@ -28,21 +28,44 @@ static void check_gl(const char* action) {
     }
 }
 
-// Draws a ceiling color above a floor color.
-static void draw(int width, int height) {
-    glViewport(0, 0, width, height);
+// Adds the mouse events to the input. Returns false if the player quits.
+static bool read_events(Input& input) {
+    SDL_Event event;
+    while (SDL_PollEvent(&event) != 0) {
+        if (event.type == SDL_QUIT ||
+            (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE)) {
+            return false;
+        }
+        if (event.type == SDL_MOUSEMOTION) {
+            input.yaw_delta += static_cast<float>(event.motion.xrel) * kMouseTurn;
+            input.pitch_delta -= static_cast<float>(event.motion.yrel) * kMouseTurn;
+        } else if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
+            input.fire = true;  // A click between two logic steps also counts.
+        }
+    }
+    return true;
+}
+
+// Shows a bar in the window and the number of ready materials in the title.
+static void show_progress(SDL_Window* window, int ready) {
+    const std::string title = "Blightfall - loading " + std::to_string(ready) + "/" +
+                              std::to_string(kMaterialCount);
+    SDL_SetWindowTitle(window, title.c_str());
+    int width = 0;
+    int height = 0;
+    SDL_GL_GetDrawableSize(window, &width, &height);
     glClearColor(0.05f, 0.06f, 0.08f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glClear(GL_COLOR_BUFFER_BIT);
     glEnable(GL_SCISSOR_TEST);
-    glScissor(0, 0, width, height / 2);
-    glClearColor(0.25f, 0.12f, 0.10f, 1.0f);
+    glScissor(width / 4, height / 2, width / 2 * (ready + 1) / (kMaterialCount + 1), height / 40);
+    glClearColor(0.60f, 0.15f, 0.12f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
     glDisable(GL_SCISSOR_TEST);
-    check_gl("draw");
+    SDL_GL_SwapWindow(window);
 }
 
 // Draws into a framebuffer object, so the window manager and the display have no effect.
-static void screenshot(const char* path) {
+static void screenshot(const Renderer& renderer, const char* path) {
     GLuint framebuffer = 0;
     GLuint buffers[2] = {};
     glGenFramebuffers(1, &framebuffer);
@@ -57,7 +80,7 @@ static void screenshot(const char* path) {
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         throw std::runtime_error("screenshot: the framebuffer is not complete");
     }
-    draw(kShotSize, kShotSize);
+    renderer.draw(World(), kShotSize, kShotSize);
 
     Image image(kShotSize, 3);
     for (int y = 0; y < kShotSize; ++y) {  // OpenGL starts at the bottom row, a PNG at the top.
@@ -69,36 +92,41 @@ static void screenshot(const char* path) {
     }
 }
 
-static void play(SDL_Window* window) {
+static void play(SDL_Window* window, const Renderer& renderer) {
     SDL_GL_SetSwapInterval(1);  // The game also works without vsync, so a failure is not an error.
+    check_sdl(SDL_SetRelativeMouseMode(SDL_TRUE) == 0, "cannot capture the mouse");
+    SDL_FlushEvent(SDL_MOUSEMOTION);
+    const Uint8* keys = SDL_GetKeyboardState(nullptr);
+    World world;
+    Input input{};
     const double frequency = static_cast<double>(SDL_GetPerformanceFrequency());
     Uint64 last = SDL_GetPerformanceCounter();
     double pending = 0.0;
-    for (;;) {
-        SDL_Event event;
-        while (SDL_PollEvent(&event) != 0) {
-            if (event.type == SDL_QUIT ||
-                (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE)) {
-                return;
-            }
-        }
-
+    while (read_events(input)) {
+        input.forward = static_cast<float>(keys[SDL_SCANCODE_W] - keys[SDL_SCANCODE_S]);
+        input.right = static_cast<float>(keys[SDL_SCANCODE_D] - keys[SDL_SCANCODE_A]);
         const Uint64 now = SDL_GetPerformanceCounter();
         pending += std::min(static_cast<double>(now - last) / frequency, kMaxFrame);
         last = now;
         for (; pending >= kStep; pending -= kStep) {
-            // The logic step of the world goes here (#65).
+            input.fire |= (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK) != 0;
+            world.step(input, static_cast<float>(kStep));
+            input.yaw_delta = 0;  // The first step uses the mouse. With no step, it waits.
+            input.pitch_delta = 0;
+            input.fire = false;
         }
 
         int width = 0;
         int height = 0;
         SDL_GL_GetDrawableSize(window, &width, &height);
-        draw(width, height);
+        renderer.draw(world, width, height);
+        check_gl("draw");
         SDL_GL_SwapWindow(window);
     }
 }
 
 static void run(const char* shot_path) {
+    const auto recipes = read_material_recipes();  // A bad recipe fails before the window opens.
     check_sdl(SDL_Init(SDL_INIT_VIDEO) == 0, "cannot start SDL");
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
@@ -107,14 +135,29 @@ static void run(const char* shot_path) {
     const Uint32 hidden = shot_path != nullptr ? SDL_WINDOW_HIDDEN : 0;
     SDL_Window* window = SDL_CreateWindow("Blightfall", SDL_WINDOWPOS_CENTERED,
                                           SDL_WINDOWPOS_CENTERED, 1280, 720,
-                                          SDL_WINDOW_OPENGL | hidden);
+                                          SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | hidden);
     check_sdl(window != nullptr, "cannot open a window");
     SDL_GLContext context = SDL_GL_CreateContext(window);
     check_sdl(context != nullptr, "cannot create an OpenGL 3.3 context");
+
+    Materials materials{};
+    Input ignored{};
+    bool quit = false;
+    for (int id = 0; id < kMaterialCount && !quit; ++id) {
+        if (shot_path == nullptr) {
+            show_progress(window, id);
+        }
+        materials[id] = load_material(recipes[id], id);
+        check_gl("cannot load the textures");
+        quit = shot_path == nullptr && !read_events(ignored);
+    }
+    SDL_SetWindowTitle(window, "Blightfall");
+    const Renderer renderer(materials);
+    check_gl("cannot build the arena");
     if (shot_path != nullptr) {
-        screenshot(shot_path);
-    } else {
-        play(window);
+        screenshot(renderer, shot_path);
+    } else if (!quit) {
+        play(window, renderer);
     }
     SDL_GL_DeleteContext(context);
     SDL_DestroyWindow(window);
