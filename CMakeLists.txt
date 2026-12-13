@@ -32,7 +32,7 @@ find_package(OpenGL REQUIRED)
 # Game logic without SDL and OpenGL, so that the test needs no display.
 add_library(blight_game STATIC src/game/world.cpp)
 target_include_directories(blight_game PUBLIC src)
-add_executable(blightfall src/game/main.cpp src/game/render.cpp
+add_executable(blightfall src/game/main.cpp src/game/hud.cpp src/game/render.cpp
                src/game/textures.cpp)
 target_link_libraries(blightfall PRIVATE blight_core blight_game SDL2::SDL2 OpenGL::GL)
 
@@ -88,5 +88,8 @@ add_test(NAME world COMMAND world_test)
 add_test(NAME game_error COMMAND sh -c
          [[out=$(SDL_VIDEODRIVER=none "$1" 2>&1); [ $? -eq 1 ] && echo "$out" | grep "cannot start SDL: ."]]
          sh $<TARGET_FILE:blightfall> WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME game_scene COMMAND sh -c
+         [[out=$(SDL_VIDEODRIVER=none "$1" --screenshot unused.png nope 2>&1); [ $? -eq 1 ] && echo "$out" | grep "unknown scene"]]
+         sh $<TARGET_FILE:blightfall>)
 add_test(NAME game_recipe COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/game_recipe.sh
          $<TARGET_FILE:blightfall> ${CMAKE_CURRENT_SOURCE_DIR}/recipes)
