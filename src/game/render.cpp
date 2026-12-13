@@ -66,8 +66,9 @@ void main() {
     vec3 bump = texture(normal_map, uv).rgb * 2.0 - 1.0;
     vec3 n = normalize(mat3(tangent, cross(normal, tangent), normal) * bump);
 
-    // The lamp is at the right hand of the player. It has a bright cone and a weak halo.
-    vec3 to_lamp = eye + camera * vec3(0.35, -0.25, 0.0) - position;
+    // The lamp stays inside the player radius, so it is never in a wall.
+    // It has a bright cone and a weak halo.
+    vec3 to_lamp = eye + camera * vec3(0.15, -0.15, 0.0) - position;
     float range = length(to_lamp);
     vec3 l = to_lamp / range;
     vec3 to_eye = normalize(eye - position);
