@@ -42,6 +42,19 @@ cmake -S . -B build-sanitize -DCMAKE_BUILD_TYPE=Debug -DBLIGHT_SANITIZE=ON &&
 
 Obey the determinism rules in [ARCHITECTURE.md](ARCHITECTURE.md#determinism-rules).
 
+## Golden hashes
+
+`ctest` renders each recipe with the seeds 42 and 7, and compares each PNG with `tests/golden.sha256`.
+All builds use the same file. If only some builds fail, the output is not deterministic. Fix the code.
+
+Update the hashes only when you add, remove, or change a recipe, or change the output on purpose:
+
+```sh
+tests/golden.sh --update build-g++-Release/blightgen
+```
+
+Commit the new hashes in the same PR. The PR body must state why the hashes changed.
+
 ## Commits, versions, and changelog
 
 - Use [Conventional Commits](https://www.conventionalcommits.org/). Example: `feat: add value noise`.
