@@ -62,6 +62,19 @@ recipe JSON -> graph -> operators -> PNG
 - `params` holds the operator parameters.
 - `outputs` maps an output name to a node `id`.
 
+### Recipe operators
+
+The operator table is in `src/graph/registry.cpp`. All parameters are optional.
+
+| Operator | Inputs | Parameters: default, range |
+|---|---|---|
+| `value_noise`, `perlin_noise`, `simplex_noise`, `worley_noise` | None | `scale`: 8, 1 to 1024 |
+| `fbm_noise`, `ridged_noise` | None | `scale`: 8, 1 to 1024. `octaves`: 5, 1 to 8 |
+| `warp_noise` | None | `scale`: 8, 1 to 1024. `octaves`: 5, 1 to 8. `strength`: 1, 0 to 16 |
+
+- `scale` is the number of noise cells per tile side. `scale` and `octaves` are whole numbers.
+- Each noise gives 1 channel. All noises tile, except `simplex_noise`.
+
 ## Operators and images (planned)
 
 - An operator is a pure function: `(inputs, params, seed) -> image`.

@@ -18,7 +18,7 @@ if(BLIGHT_SANITIZE)
 endif()
 
 add_library(blight_core STATIC src/core/image.cpp src/core/json.cpp src/graph/graph.cpp
-            src/noise/noise.cpp src/ops/ops.cpp src/ops/patterns.cpp src/ops/terrain.cpp)
+            src/graph/registry.cpp src/noise/noise.cpp src/ops/ops.cpp src/ops/patterns.cpp src/ops/terrain.cpp)
 target_include_directories(blight_core PUBLIC src)
 target_include_directories(blight_core SYSTEM PRIVATE third_party)
 
@@ -58,3 +58,7 @@ add_test(NAME terrain COMMAND terrain_test)
 add_executable(graph_test tests/graph_test.cpp)
 target_link_libraries(graph_test PRIVATE blight_core)
 add_test(NAME graph COMMAND graph_test)
+
+add_executable(registry_test tests/registry_test.cpp)
+target_link_libraries(registry_test PRIVATE blight_core)
+add_test(NAME registry COMMAND registry_test)
