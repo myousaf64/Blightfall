@@ -43,3 +43,7 @@ The PNG files are in `out/`. More recipes are in `recipes/`.
 ```sh
 ctest --test-dir build
 ```
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
